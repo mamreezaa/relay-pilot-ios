@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct TodoListView: View {
-    let model: TodoListModel
+    @Bindable var model: TodoListModel
 
     var body: some View {
         switch model.state {
@@ -11,14 +11,34 @@ struct TodoListView: View {
         case .serverDown:
             Text(Copy.serverDown)
                 .accessibilityIdentifier("server-down")
-        case .loaded(let todos) where todos.isEmpty:
-            Text(Copy.emptyState)
-                .accessibilityIdentifier("empty-state")
         case .loaded(let todos):
-            List(todos) { todo in
-                TodoRow(todo: todo)
+            VStack {
+                HStack {
+                    TextField(Copy.newTaskPlaceholder, text: $model.draft)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("new-task-field")
+                    Button(Copy.addButton) {
+                        Task { await model.add() }
+                    }
+                    .accessibilityIdentifier("add-button")
+                }
+                .padding(.horizontal)
+                if let addError = model.addError {
+                    Text(addError)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("add-error")
+                }
+                if todos.isEmpty {
+                    Text(Copy.emptyState)
+                        .accessibilityIdentifier("empty-state")
+                        .frame(maxHeight: .infinity)
+                } else {
+                    List(todos) { todo in
+                        TodoRow(todo: todo)
+                    }
+                    .accessibilityIdentifier("todo-list")
+                }
             }
-            .accessibilityIdentifier("todo-list")
         }
     }
 }
