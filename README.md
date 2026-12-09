@@ -28,12 +28,24 @@ The app calls `http://localhost:8090` by default. To use another URL, set the `A
 The build agent cannot run the iOS Simulator (sandbox), so CI runs only the unit tests (`TodoAppTests`). `.github/workflows/ci.yml` runs `bash ci/test.sh` on `macos-latest` for every pull request. The script:
 
 1. selects the newest `/Applications/Xcode_<version>.app`, if any, and prints `xcodebuild -version`;
-2. runs `python3 ci/test_pick_simulator.py`;
+2. runs `python3 ci/test_pick_simulator.py` and `python3 ci/test_check_merge_order.py`;
 3. installs XcodeGen with Homebrew if missing;
 4. picks an available iPhone simulator at run time (`ci/pick_simulator.py`): only iOS runtimes whose version (major.minor) is not newer than the selected Xcode's simulator SDK count (if none does, it falls back to the newest runtime and warns); on the newest of those, iPhone 17 if installed, else the first iPhone by name;
 5. generates the project. If the runner's SDK or runtime is older than iOS 27.2, the deployment target becomes the lowest of 27.2, the SDK version and the runtime version: the script writes a git-ignored `.ci-project.yml` that includes `project.yml` and overrides `options.deploymentTarget.iOS`, runs `xcodegen generate --spec .ci-project.yml` and deletes the file on exit, and also passes `IPHONEOS_DEPLOYMENT_TARGET` to `xcodebuild` (CI-only override; `project.yml` stays at 27.2). Otherwise it runs plain `xcodegen generate`;
 6. prints `xcodebuild -showdestinations` for diagnosis;
 7. runs `xcodebuild test ... -destination 'platform=iOS Simulator,id=<udid>' -only-testing:TodoAppTests`.
+
+### Merge order (AC2)
+
+AC2 says the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 2 when a file can't be read or isn't JSON, and 1 for any other problem (wrong order, an unmerged backend PR, bad PR data):
+
+```sh
+gh pr list --repo mamreezaa/relay-pilot-backend --head feature/8-todo-api-and-ios-app --state all --json number,state,mergedAt > backend.json
+gh pr list --repo mamreezaa/relay-pilot-ios --head feature/8-todo-api-and-ios-app --state all --json number,state,mergedAt > ios.json
+python3 ci/check_merge_order.py backend.json ios.json
+```
+
+The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_` tests), which `ci/test.sh` runs.
 
 ### UI tests (on a Mac)
 

@@ -26,9 +26,11 @@ fi
 echo "+ xcodebuild -version"
 xcodebuild -version
 
-# 2. Picker unit tests
+# 2. Python unit tests (picker, AC2 merge order)
 echo "+ python3 ci/test_pick_simulator.py"
 python3 ci/test_pick_simulator.py
+echo "+ python3 ci/test_check_merge_order.py"
+python3 ci/test_check_merge_order.py
 
 # 3. XcodeGen
 if ! command -v xcodegen >/dev/null 2>&1; then
