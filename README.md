@@ -1,6 +1,6 @@
 # relay-pilot-ios
 
-A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. This slice is the walking skeleton: on launch it fetches `GET /todos` from the backend and shows the tasks (open and done), an empty state, or "Can't reach the server". The issue and the spec wiki live on `mamreezaa/relay-pilot`.
+A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The app fetches `GET /todos` on launch and shows the tasks (open and done), an empty state, or "Can't reach the server". You can add a task with the text field and Add button, and tap an open row to complete it (a repeat tap while a request is in flight is ignored). If the launch fetch, Add or Complete fails, "Can't reach the server" replaces the screen until the next launch. The issue and the spec wiki live on `mamreezaa/relay-pilot`.
 
 ## Prerequisites
 
@@ -45,4 +45,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33 and AC37. Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

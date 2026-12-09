@@ -1,10 +1,11 @@
 import XCTest
 @testable import TodoApp
 
-/// Answers GET immediately; holds each POST until `release(status:body:)` is called.
+/// Answers GET immediately; holds every POST until `release` is called.
 final class GatedTransport: HTTPTransport, @unchecked Sendable {
+    private typealias Continuation = CheckedContinuation<(Data, URLResponse), Error>
     private let lock = NSLock()
-    private var pending: CheckedContinuation<(Data, URLResponse), Error>?
+    private var pending: [(request: URLRequest, continuation: Continuation)] = []
     private let listBody: String
     private let onPostArrived: @Sendable () -> Void
     private var recorded: [URLRequest] = []
@@ -22,17 +23,28 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
             return (Data(listBody.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
         return try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { pending = continuation }
+            lock.withLock { pending.append((request, continuation)) }
             onPostArrived()
         }
     }
 
+    /// Resumes the oldest pending POST.
     func release(status: Int, body: String) {
-        let continuation = lock.withLock { () -> CheckedContinuation<(Data, URLResponse), Error>? in
-            defer { pending = nil }
-            return pending
+        release(where: { _ in true }, status: status, body: body)
+    }
+
+    /// Resumes the oldest pending POST whose URL path equals `path`.
+    func release(path: String, status: Int, body: String) {
+        release(where: { $0.url?.path == path }, status: status, body: body)
+    }
+
+    private func release(where match: (URLRequest) -> Bool, status: Int, body: String) {
+        let entry = lock.withLock { () -> (request: URLRequest, continuation: Continuation)? in
+            guard let index = pending.firstIndex(where: { match($0.request) }) else { return nil }
+            return pending.remove(at: index)
         }
-        let url = URL(string: "http://127.0.0.1:5555/todos")!
-        continuation?.resume(returning: (Data(body.utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!))
+        guard let entry else { return }
+        let response = HTTPURLResponse(url: entry.request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        entry.continuation.resume(returning: (Data(body.utf8), response))
     }
 }

@@ -99,6 +99,61 @@ final class APIClientTests: XCTestCase {
         }
     }
 
+    func testAC29CompleteRequestIsPOSTTodosIdComplete() {
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 200, body: "{}")).completeTodoRequest(id: 1)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5555/todos/1/complete")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+        XCTAssertNil(request.httpBody)
+    }
+
+    func testAC29CompleteTodoDecodes200Task() async throws {
+        let stub = StubTransport(status: 200, body: #"{"id":1,"title":"Buy milk","done":true}"#)
+        let todo = try await APIClient(baseURL: base, transport: stub).completeTodo(id: 1)
+        XCTAssertEqual(todo, Todo(id: 1, title: "Buy milk", done: true))
+        XCTAssertEqual(stub.requests.count, 1)
+        XCTAssertEqual(stub.requests.first?.httpMethod, "POST")
+        XCTAssertEqual(stub.requests.first?.url?.path, "/todos/1/complete")
+    }
+
+    func testAC33CompleteTodoMapsFailuresToServerUnreachable() async {
+        let transports: [(String, StubTransport)] = [
+            ("cannotConnectToHost", StubTransport(error: URLError(.cannotConnectToHost))),
+            ("timedOut", StubTransport(error: URLError(.timedOut))),
+            ("500", StubTransport(status: 500, body: "{}")),
+            ("200 not json", StubTransport(status: 200, body: "not json")),
+            ("404", StubTransport(status: 404, body: #"{"error":"not found"}"#)),
+            ("400", StubTransport(status: 400, body: #"{"error":"x"}"#)),
+            ("id mismatch", StubTransport(status: 200, body: #"{"id":2,"title":"B","done":true}"#)),
+        ]
+        for (label, stub) in transports {
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).completeTodo(id: 1)
+                XCTFail("expected throw for \(label)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, label)
+            }
+        }
+    }
+
+    func testAC33CreateTodoMapsFailuresToServerUnreachable() async {
+        let transports: [(String, StubTransport)] = [
+            ("cannotConnectToHost", StubTransport(error: URLError(.cannotConnectToHost))),
+            ("timedOut", StubTransport(error: URLError(.timedOut))),
+            ("500", StubTransport(status: 500, body: "{}")),
+            ("201 not json", StubTransport(status: 201, body: "not json")),
+            ("404", StubTransport(status: 404, body: #"{"error":"not found"}"#)),
+        ]
+        for (label, stub) in transports {
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).createTodo(title: "x")
+                XCTFail("expected throw for \(label)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, label)
+            }
+        }
+    }
+
     private func assertServerUnreachable(_ client: APIClient, _ label: String, file: StaticString = #filePath, line: UInt = #line) async {
         do {
             _ = try await client.fetchTodos()

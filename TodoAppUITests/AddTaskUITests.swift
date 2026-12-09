@@ -50,8 +50,7 @@ final class AddTaskUITests: XCTestCase {
         pause(seconds: 1)
 
         XCTAssertEqual(server.requestCount("POST", "/todos"), 0, "nothing should be sent")
-        let rows = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
+        let rows = todoTitleRows(app)
         XCTAssertEqual(rows.count, 1, "list must be unchanged")
         XCTAssertFalse(element(app, "add-error").exists, "no message expected")
 
@@ -106,8 +105,7 @@ final class AddTaskUITests: XCTestCase {
         XCTAssertTrue(staticText(app, "title must be 1-200 characters").waitForExistence(timeout: 10),
                       "API message not shown")
         XCTAssertEqual(element(app, "new-task-field").value as? String, typed, "typed text must be kept")
-        let rows = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
+        let rows = todoTitleRows(app)
         XCTAssertEqual(rows.count, 1, "list must be unchanged")
         keepScreenshot(app, named: "AC28 message")
 
@@ -122,31 +120,39 @@ final class AddTaskUITests: XCTestCase {
         keepScreenshot(app, named: "AC28 message hidden")
     }
 
-    // MARK: - Helpers
+    func testAC31RepeatAddTapsSendOnePost() throws {
+        let (server, url) = try startServer()
+        server.stub("GET", "/todos", .init(status: 200, body: Self.oneTodo))
+        // Spec example uses 2 s; 5 s leaves room for three XCUITest taps.
+        server.stub("POST", "/todos", .init(status: 201, body: Self.milkCreated, delay: 5))
 
-    private func startServer() throws -> (StubServer, URL) {
-        continueAfterFailure = false
-        let server = StubServer()
-        let url = try server.start()
-        addTeardownBlock { server.stop() }
-        return (server, url)
+        let app = launchApp(apiBaseURL: url)
+        XCTAssertTrue(element(app, "todo-title-1").waitForExistence(timeout: 10), "list did not load")
+
+        let field = element(app, "new-task-field")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "new task field missing")
+        field.tap()
+        field.typeText("Buy milk")
+        let add = element(app, "add-button")
+        add.tap()
+        add.tap()
+        add.tap()
+
+        // All taps must land while the request is still in flight (R21).
+        XCTAssertFalse(element(app, "todo-title-2").exists, "taps must land before the response")
+
+        XCTAssertTrue(element(app, "todo-title-2").waitForExistence(timeout: 15), "new task did not appear")
+        XCTAssertEqual(server.requestCount("POST", "/todos"), 1)
+        XCTAssertEqual(todoTitleRows(app).count, 2)
+
+        keepScreenshot(app, named: "AC31 one add")
     }
+
+    // MARK: - Helpers
 
     private func postBodies(_ server: StubServer) -> [String] {
         server.recordedRequests
             .filter { $0.method == "POST" && $0.path == "/todos" }
             .map { String(decoding: $0.body, as: UTF8.self) }
-    }
-
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any)[identifier]
-    }
-
-    private func staticText(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
-
-    private func pause(seconds: TimeInterval) {
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "pause")], timeout: seconds)
     }
 }
