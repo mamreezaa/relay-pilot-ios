@@ -176,4 +176,193 @@ final class TodoListModelTests: XCTestCase {
         XCTAssertEqual(m.state, .loaded([mom, milkTodo]))
         XCTAssertEqual(m.draft, "")
     }
+
+    // MARK: Complete, repeat taps, failures
+
+    private let done1 = #"{"id":1,"title":"Buy milk","done":true}"#
+
+    /// Loads `list` via GET; every POST goes through `postHandler`.
+    private func scripted(list: String, post: @escaping @Sendable (URLRequest) throws -> (Data, URLResponse)) async -> (TodoListModel, StubTransport) {
+        let stub = StubTransport { request in
+            if request.httpMethod == "POST" { return try post(request) }
+            return (Data(list.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let m = model(stub)
+        await m.loadOnLaunch()
+        return (m, stub)
+    }
+
+    private func gated(list: String, posts n: Int) async -> (TodoListModel, GatedTransport, XCTestExpectation) {
+        let arrived = expectation(description: "POSTs arrived")
+        arrived.expectedFulfillmentCount = n
+        let gate = GatedTransport(listBody: list) { arrived.fulfill() }
+        let m = model(gate)
+        await m.loadOnLaunch()
+        return (m, gate, arrived)
+    }
+
+    private func gatedPosts(_ gate: GatedTransport) -> [String] {
+        gate.requests.filter { $0.httpMethod == "POST" }.map { $0.url!.path }
+    }
+
+    func testAC29CompleteMarksRowDoneInPlace() async {
+        let body = done1
+        let (m, stub) = await scripted(list: twoTasks) { r in reply(r, 200, body) }
+        await m.complete(1)
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 2, title: "Call mom", done: true)]))
+        XCTAssertEqual(stub.requests.count, 2)
+        XCTAssertEqual(posts(stub).map { $0.url!.path }, ["/todos/1/complete"])
+    }
+
+    func testAC29CompleteIsNotOptimistic() async {
+        let (m, gate, arrived) = await gated(list: twoTasks, posts: 1)
+        let task = Task { await m.complete(1) }
+        await fulfillment(of: [arrived], timeout: 5)
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: false), Todo(id: 2, title: "Call mom", done: true)]))
+        XCTAssertEqual(m.completingIDs, [1])
+        gate.release(path: "/todos/1/complete", status: 200, body: done1)
+        await task.value
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 2, title: "Call mom", done: true)]))
+        XCTAssertTrue(m.completingIDs.isEmpty)
+    }
+
+    func testAC30CompletingDoneRowSendsNothing() async {
+        let body = done1
+        let (m, stub) = await scripted(list: twoTasks) { r in reply(r, 200, body) }
+        let before = m.state
+        await m.complete(2)
+        XCTAssertEqual(posts(stub).count, 0)
+        XCTAssertEqual(m.state, before)
+    }
+
+    func testAC30CompleteWhenNotLoadedSendsNothing() async {
+        let loadingStub = StubTransport(status: 200, body: done1)
+        let loading = model(loadingStub)
+        await loading.complete(1)
+        XCTAssertEqual(loadingStub.requests.count, 0)
+        XCTAssertEqual(loading.state, .loading)
+
+        let downStub = StubTransport(status: 500, body: "")
+        let down = model(downStub)
+        await down.loadOnLaunch()
+        await down.complete(1)
+        XCTAssertEqual(downStub.requests.count, 1)
+        XCTAssertEqual(down.state, .serverDown)
+
+        let body = done1
+        let (m, stub) = await scripted(list: twoTasks) { r in reply(r, 200, body) }
+        await m.complete(99)
+        XCTAssertEqual(posts(stub).count, 0)
+    }
+
+    func testAC31RepeatCompleteWhileInFlightSendsOnce() async {
+        let (m, gate, arrived) = await gated(list: twoTasks, posts: 1)
+        let first = Task { await m.complete(1) }
+        await fulfillment(of: [arrived], timeout: 5)
+        await m.complete(1)
+        await m.complete(1)
+        XCTAssertEqual(gatedPosts(gate), ["/todos/1/complete"])
+        gate.release(path: "/todos/1/complete", status: 200, body: done1)
+        await first.value
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 2, title: "Call mom", done: true)]))
+        XCTAssertEqual(gatedPosts(gate).count, 1)
+    }
+
+    func testAC31RepeatAddWhileInFlightSendsOnce() async {
+        let (m, gate, arrived) = await gated(list: callMom, posts: 1)
+        m.draft = "Buy milk"
+        let first = Task { await m.add() }
+        await fulfillment(of: [arrived], timeout: 5)
+        await m.add()
+        await m.add()
+        XCTAssertEqual(gatedPosts(gate).count, 1)
+        gate.release(path: "/todos", status: 201, body: milk)
+        await first.value
+        XCTAssertEqual(m.state, .loaded([mom, milkTodo]))
+        XCTAssertFalse(m.isAdding)
+    }
+
+    func testAC31OtherRowCanCompleteWhileOneIsInFlight() async {
+        let list = #"[{"id":1,"title":"A","done":false},{"id":3,"title":"C","done":false}]"#
+        let (m, gate, arrived) = await gated(list: list, posts: 2)
+        let t1 = Task { await m.complete(1) }
+        let t3 = Task { await m.complete(3) }
+        await fulfillment(of: [arrived], timeout: 5)
+        XCTAssertEqual(Set(gatedPosts(gate)), ["/todos/1/complete", "/todos/3/complete"])
+        XCTAssertEqual(gatedPosts(gate).count, 2)
+        XCTAssertEqual(m.completingIDs, [1, 3])
+        gate.release(path: "/todos/3/complete", status: 200, body: #"{"id":3,"title":"C","done":true}"#)
+        gate.release(path: "/todos/1/complete", status: 200, body: #"{"id":1,"title":"A","done":true}"#)
+        await t1.value
+        await t3.value
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "A", done: true), Todo(id: 3, title: "C", done: true)]))
+    }
+
+    func testAC31AddWorksAgainAfterRejectedAdd() async {
+        let count = NSLock()
+        nonisolated(unsafe) var n = 0
+        let bad = tooLong, created = milk
+        let (m, stub) = await scripted(list: callMom) { r in
+            let k = count.withLock { n += 1; return n }
+            return k == 1 ? reply(r, 400, bad) : reply(r, 201, created)
+        }
+        m.draft = "Buy milk"
+        await m.add()
+        XCTAssertFalse(m.isAdding)
+        XCTAssertEqual(m.state, .loaded([mom]))
+        await m.add()
+        XCTAssertFalse(m.isAdding)
+        XCTAssertEqual(posts(stub).count, 2)
+        XCTAssertEqual(m.state, .loaded([mom, milkTodo]))
+    }
+
+    func testAC33AddFailureIsServerDown() async {
+        let failures: [@Sendable (URLRequest) throws -> (Data, URLResponse)] = [
+            { _ in throw URLError(.cannotConnectToHost) },
+            { _ in throw URLError(.timedOut) },
+            { r in reply(r, 500, "") },
+            { r in reply(r, 201, "not json") },
+        ]
+        for failure in failures {
+            let (m, _) = await scripted(list: callMom, post: failure)
+            m.draft = "Buy milk"
+            await m.add()
+            XCTAssertEqual(m.state, .serverDown)
+            XCTAssertFalse(m.isAdding)
+        }
+    }
+
+    func testAC33CompleteFailureIsServerDown() async {
+        let failures: [@Sendable (URLRequest) throws -> (Data, URLResponse)] = [
+            { _ in throw URLError(.cannotConnectToHost) },
+            { _ in throw URLError(.timedOut) },
+            { r in reply(r, 500, "") },
+            { r in reply(r, 200, "not json") },
+            { r in reply(r, 404, #"{"error":"not found"}"#) },
+        ]
+        for failure in failures {
+            let (m, _) = await scripted(list: twoTasks, post: failure)
+            await m.complete(1)
+            XCTAssertEqual(m.state, .serverDown)
+            XCTAssertTrue(m.completingIDs.isEmpty)
+        }
+    }
+
+    func testAC33LateSuccessDoesNotHideServerDown() async {
+        let (m, gate, arrived) = await gated(list: twoTasks, posts: 2)
+        m.draft = "Buy milk"
+        let c = Task { await m.complete(1) }
+        let a = Task { await m.add() }
+        await fulfillment(of: [arrived], timeout: 5)
+        gate.release(path: "/todos", status: 500, body: "")
+        await a.value
+        XCTAssertEqual(m.state, .serverDown)
+        gate.release(path: "/todos/1/complete", status: 200, body: done1)
+        await c.value
+        XCTAssertEqual(m.state, .serverDown)
+    }
+}
+
+private func reply(_ request: URLRequest, _ status: Int, _ body: String) -> (Data, URLResponse) {
+    (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
 }
