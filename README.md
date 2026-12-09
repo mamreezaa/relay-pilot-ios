@@ -35,6 +35,18 @@ The build agent cannot run the iOS Simulator (sandbox), so CI runs only the unit
 6. prints `xcodebuild -showdestinations` for diagnosis;
 7. runs `xcodebuild test ... -destination 'platform=iOS Simulator,id=<udid>' -only-testing:TodoAppTests`.
 
+### Merge order (AC2)
+
+AC2 says the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 1 when the order is wrong, and 2 on unreadable input:
+
+```sh
+gh pr list --repo mamreezaa/relay-pilot-backend --head feature/8-todo-api-and-ios-app --state all --json number,state,mergedAt > backend.json
+gh pr list --repo mamreezaa/relay-pilot-ios --head feature/8-todo-api-and-ios-app --state all --json number,state,mergedAt > ios.json
+python3 ci/check_merge_order.py backend.json ios.json
+```
+
+The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_` tests), which `ci/test.sh` runs.
+
 ### UI tests (on a Mac)
 
 The UI tests use an in-process stub server and run on a Mac with the simulator:
