@@ -25,7 +25,8 @@ final class LaunchListUITests: XCTestCase {
 
     func testAC23ProgressShowsDuringFetchAndListIsFetchedOnlyOnLaunch() throws {
         let (server, url) = try startServer()
-        server.stub("GET", "/todos", .init(status: 200, body: Self.twoTodos, delay: 2))
+        // Spec example uses 2 s; 4 s leaves room for app launch and the screenshot.
+        server.stub("GET", "/todos", .init(status: 200, body: Self.twoTodos, delay: 4))
 
         let app = launchApp(apiBaseURL: url)
 
@@ -33,7 +34,7 @@ final class LaunchListUITests: XCTestCase {
         XCTAssertTrue(loading.waitForExistence(timeout: 1.5), "progress indicator not shown during fetch")
         keepScreenshot(app, named: "AC23 loading")
 
-        XCTAssertTrue(element(app, "todo-title-1").waitForExistence(timeout: 6), "list did not load")
+        XCTAssertTrue(element(app, "todo-title-1").waitForExistence(timeout: 10), "list did not load")
         XCTAssertFalse(loading.exists, "progress indicator still shown after load")
 
         element(app, "todo-list").firstMatch.swipeDown()
