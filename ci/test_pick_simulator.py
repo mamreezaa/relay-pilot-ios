@@ -50,6 +50,21 @@ class PickSimulatorTests(unittest.TestCase):
         p = run_picker({RT + "iOS-26-10": [dev("iPhone 17", "X")]}, "26.10")
         self.assertEqual(p.stdout.strip().split("\t")[3], "26.10")
 
+    def test_AC35_skips_runtime_newer_than_sdk(self):
+        devices = {
+            RT + "iOS-26-2": [dev("iPhone 17", "OK")],
+            RT + "iOS-27-0": [dev("iPhone 17", "TOO-NEW")],
+        }
+        p = run_picker(devices, "26.2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip().split("\t"), ["OK", "iPhone 17", "26.2", "26.2"])
+
+    def test_AC35_falls_back_to_newest_runtime_when_all_newer_than_sdk(self):
+        p = run_picker({RT + "iOS-27-0": [dev("iPhone 17", "ONLY")]}, "26.2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip().split("\t"), ["ONLY", "iPhone 17", "27.0", "26.2"])
+        self.assertTrue(p.stderr.strip(), "expected a warning on stderr")
+
     def test_AC35_no_iphone_exits_nonzero(self):
         p = run_picker({RT + "iOS-27-2": [dev("iPad Pro", "P")]}, "27.2")
         self.assertEqual(p.returncode, 1)

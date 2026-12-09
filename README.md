@@ -27,12 +27,13 @@ The app calls `http://localhost:8090` by default. To use another URL, set the `A
 
 The build agent cannot run the iOS Simulator (sandbox), so CI runs only the unit tests (`TodoAppTests`). `.github/workflows/ci.yml` runs `bash ci/test.sh` on `macos-latest` for every pull request. The script:
 
-1. selects the newest `/Applications/Xcode_<version>.app`, if any;
+1. selects the newest `/Applications/Xcode_<version>.app`, if any, and prints `xcodebuild -version`;
 2. runs `python3 ci/test_pick_simulator.py`;
-3. installs XcodeGen with Homebrew if missing, then runs `xcodegen generate`;
-4. picks an available iPhone simulator at run time (`ci/pick_simulator.py`): iPhone 17 on the newest iOS runtime if installed, else the first iPhone by name;
-5. if the runner's SDK or runtime is older than iOS 27.2, builds with `IPHONEOS_DEPLOYMENT_TARGET` set to the lowest of 27.2, the SDK version and the runtime version (CI-only override; `project.yml` stays at 27.2);
-6. runs `xcodebuild test ... -only-testing:TodoAppTests`.
+3. installs XcodeGen with Homebrew if missing;
+4. picks an available iPhone simulator at run time (`ci/pick_simulator.py`): only iOS runtimes whose version (major.minor) is not newer than the selected Xcode's simulator SDK count (if none does, it falls back to the newest runtime and warns); on the newest of those, iPhone 17 if installed, else the first iPhone by name;
+5. generates the project. If the runner's SDK or runtime is older than iOS 27.2, the deployment target becomes the lowest of 27.2, the SDK version and the runtime version: the script writes a git-ignored `.ci-project.yml` that includes `project.yml` and overrides `options.deploymentTarget.iOS`, runs `xcodegen generate --spec .ci-project.yml` and deletes the file on exit, and also passes `IPHONEOS_DEPLOYMENT_TARGET` to `xcodebuild` (CI-only override; `project.yml` stays at 27.2). Otherwise it runs plain `xcodegen generate`;
+6. prints `xcodebuild -showdestinations` for diagnosis;
+7. runs `xcodebuild test ... -destination 'platform=iOS Simulator,id=<udid>' -only-testing:TodoAppTests`.
 
 ### UI tests (on a Mac)
 
