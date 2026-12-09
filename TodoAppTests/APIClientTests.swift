@@ -1,0 +1,64 @@
+import XCTest
+@testable import TodoApp
+
+final class APIClientTests: XCTestCase {
+    private let base = URL(string: "http://127.0.0.1:5555")!
+
+    func testAC21ListRequestIsGETTodosOnBaseURL() {
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 200, body: "[]")).listTodosRequest()
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5555/todos")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+    }
+
+    func testAC22FetchTodosDecodesTasksInAPIOrder() async throws {
+        // AC2: this fixture is the merged backend's GET /todos contract (relay-pilot-backend S4); merge order itself is a QA process check.
+        let stub = StubTransport(status: 200, body: #"[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Call mom","done":true}]"#)
+        let todos = try await APIClient(baseURL: base, transport: stub).fetchTodos()
+        XCTAssertEqual(todos, [Todo(id: 1, title: "Buy milk", done: false), Todo(id: 2, title: "Call mom", done: true)])
+        XCTAssertEqual(stub.requests.count, 1)
+    }
+
+    func testAC22FetchTodosIgnoresUnknownFields() async throws {
+        let stub = StubTransport(status: 200, body: #"[{"id":1,"title":"A","done":false,"extra":7}]"#)
+        let todos = try await APIClient(baseURL: base, transport: stub).fetchTodos()
+        XCTAssertEqual(todos, [Todo(id: 1, title: "A", done: false)])
+    }
+
+    func testAC24FetchTodosDecodesEmptyArray() async throws {
+        let stub = StubTransport(status: 200, body: "[]")
+        let todos = try await APIClient(baseURL: base, transport: stub).fetchTodos()
+        XCTAssertEqual(todos, [])
+    }
+
+    func testAC32FetchTodosMapsTransportErrorsToServerUnreachable() async {
+        for code in [URLError.Code.cannotConnectToHost, .timedOut, .notConnectedToInternet] {
+            let client = APIClient(baseURL: base, transport: StubTransport(error: URLError(code)))
+            await assertServerUnreachable(client, "\(code)")
+        }
+    }
+
+    func testAC32FetchTodosMapsUnexpectedResponsesToServerUnreachable() async {
+        let cases: [(Int, String)] = [(500, "{}"), (404, #"{"error":"not found"}"#), (204, ""), (200, "not json"), (200, #"{"id":1}"#)]
+        for (status, body) in cases {
+            let client = APIClient(baseURL: base, transport: StubTransport(status: status, body: body))
+            await assertServerUnreachable(client, "\(status) \(body)")
+        }
+    }
+
+    func testAC32FetchTodosMapsNonHTTPResponseToServerUnreachable() async {
+        let stub = StubTransport { request in
+            (Data("[]".utf8), URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 2, textEncodingName: nil))
+        }
+        await assertServerUnreachable(APIClient(baseURL: base, transport: stub), "non-HTTP")
+    }
+
+    private func assertServerUnreachable(_ client: APIClient, _ label: String, file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            _ = try await client.fetchTodos()
+            XCTFail("expected throw for \(label)", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error as? APIError, .serverUnreachable, label, file: file, line: line)
+        }
+    }
+}

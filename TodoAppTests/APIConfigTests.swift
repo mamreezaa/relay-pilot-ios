@@ -1,7 +1,5 @@
 import XCTest
-#if canImport(UIKit)
 @testable import TodoApp
-#endif
 
 final class APIConfigTests: XCTestCase {
     func testAC21DefaultBaseURLBuildsLocalhost8090Todos() {
