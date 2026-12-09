@@ -55,16 +55,7 @@ struct APIClient: Sendable {
     }
 
     func createTodo(title: String) async throws -> Todo {
-        let data: Data
-        let status: Int
-        do {
-            let (body, response) = try await transport.data(for: createTodoRequest(title: title))
-            guard let http = response as? HTTPURLResponse else { throw APIError.serverUnreachable }
-            data = body
-            status = http.statusCode
-        } catch {
-            throw APIError.serverUnreachable
-        }
+        let (data, status) = try await send(createTodoRequest(title: title))
         switch status {
         case 201:
             guard let todo = try? JSONDecoder().decode(Todo.self, from: data) else {
@@ -77,6 +68,33 @@ struct APIClient: Sendable {
             }
             throw APIError.rejected(body.error)
         default:
+            throw APIError.serverUnreachable
+        }
+    }
+
+    func completeTodoRequest(id: Int) -> URLRequest {
+        var request = URLRequest(url: baseURL.appending(path: "todos/\(id)/complete"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func completeTodo(id: Int) async throws -> Todo {
+        let (data, status) = try await send(completeTodoRequest(id: id))
+        guard status == 200,
+              let todo = try? JSONDecoder().decode(Todo.self, from: data),
+              todo.id == id else {
+            throw APIError.serverUnreachable
+        }
+        return todo
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, Int) {
+        do {
+            let (body, response) = try await transport.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw APIError.serverUnreachable }
+            return (body, http.statusCode)
+        } catch {
             throw APIError.serverUnreachable
         }
     }
