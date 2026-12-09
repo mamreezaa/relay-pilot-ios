@@ -70,7 +70,8 @@ final class AddTaskUITests: XCTestCase {
         let field = element(app, "new-task-field")
         XCTAssertTrue(field.waitForExistence(timeout: 5), "new task field missing")
         field.tap()
-        field.typeText("  Buy milk  ")
+        // One trailing space, not two: iOS turns a double space after a word into ". ".
+        field.typeText("  Buy milk ")
         element(app, "add-button").tap()
 
         let title2 = element(app, "todo-title-2")
