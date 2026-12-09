@@ -97,22 +97,27 @@ final class AddTaskUITests: XCTestCase {
         let tooLong = String(repeating: "a", count: 201)
         field.tap()
         field.typeText(tooLong)
+        // Keyboard auto-capitalization may alter the typed text; compare case-insensitively.
+        let typed = try XCTUnwrap(field.value as? String)
+        XCTAssertEqual(typed.count, 201)
+        XCTAssertEqual(typed.lowercased(), tooLong)
         element(app, "add-button").tap()
 
         XCTAssertTrue(staticText(app, "title must be 1-200 characters").waitForExistence(timeout: 10),
                       "API message not shown")
-        XCTAssertEqual(element(app, "new-task-field").value as? String, tooLong, "typed text must be kept")
+        XCTAssertEqual(element(app, "new-task-field").value as? String, typed, "typed text must be kept")
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
         XCTAssertEqual(rows.count, 1, "list must be unchanged")
         keepScreenshot(app, named: "AC28 message")
 
+        XCTAssertTrue(field.value(forKey: "hasKeyboardFocus") as? Bool ?? false, "field lost focus after Add")
         element(app, "new-task-field").coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         element(app, "new-task-field").typeText(XCUIKeyboardKey.delete.rawValue)
 
         XCTAssertTrue(staticText(app, "title must be 1-200 characters").waitForNonExistence(timeout: 5),
                       "message must hide when the text is edited")
-        XCTAssertEqual(element(app, "new-task-field").value as? String, String(tooLong.dropLast()))
+        XCTAssertEqual(element(app, "new-task-field").value as? String, String(typed.dropLast()))
 
         keepScreenshot(app, named: "AC28 message hidden")
     }
