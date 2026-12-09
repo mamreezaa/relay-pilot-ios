@@ -53,6 +53,52 @@ final class APIClientTests: XCTestCase {
         await assertServerUnreachable(APIClient(baseURL: base, transport: stub), "non-HTTP")
     }
 
+    func testAC25CreateRequestIsPOSTTodosWithJSONTitle() {
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 201, body: "{}")).createTodoRequest(title: "Buy milk")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5555/todos")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(String(data: request.httpBody!, encoding: .utf8), #"{"title":"Buy milk"}"#)
+    }
+
+    func testAC25CreateRequestEncodesSpecialCharactersAsJSON() throws {
+        let title = #"a/b "c" \ 👍"#
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 201, body: "{}")).createTodoRequest(title: title)
+        let object = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: String]
+        XCTAssertEqual(object, ["title": title])
+        XCTAssertFalse(String(data: request.httpBody!, encoding: .utf8)!.contains(#"\/"#))
+    }
+
+    func testAC25CreateTodoDecodes201Task() async throws {
+        let stub = StubTransport(status: 201, body: #"{"id":2,"title":"Buy milk","done":false}"#)
+        let todo = try await APIClient(baseURL: base, transport: stub).createTodo(title: "Buy milk")
+        XCTAssertEqual(todo, Todo(id: 2, title: "Buy milk", done: false))
+        XCTAssertEqual(stub.requests.count, 1)
+        XCTAssertEqual(stub.requests.first?.httpMethod, "POST")
+    }
+
+    func testAC28CreateTodoMaps400ToRejectedWithAPIMessage() async {
+        let stub = StubTransport(status: 400, body: #"{"error":"title must be 1-200 characters"}"#)
+        do {
+            _ = try await APIClient(baseURL: base, transport: stub).createTodo(title: "")
+            XCTFail("expected throw")
+        } catch {
+            XCTAssertEqual(error as? APIError, .rejected("title must be 1-200 characters"))
+        }
+    }
+
+    func testAC28CreateTodo400WithoutErrorMessageIsServerUnreachable() async {
+        for body in ["not json", "{}", #"{"error":42}"#] {
+            let client = APIClient(baseURL: base, transport: StubTransport(status: 400, body: body))
+            do {
+                _ = try await client.createTodo(title: "x")
+                XCTFail("expected throw for \(body)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, body)
+            }
+        }
+    }
+
     private func assertServerUnreachable(_ client: APIClient, _ label: String, file: StaticString = #filePath, line: UInt = #line) async {
         do {
             _ = try await client.fetchTodos()
