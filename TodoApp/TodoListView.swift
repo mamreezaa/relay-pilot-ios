@@ -59,6 +59,7 @@ private struct TodoRow: View {
                 .strikethrough(TodoRowStyle.isStruckThrough(done: todo.done))
                 .accessibilityIdentifier("todo-title-\(todo.id)")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
     }
