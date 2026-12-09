@@ -52,8 +52,7 @@ final class LaunchListUITests: XCTestCase {
 
         XCTAssertTrue(staticText(app, "Nothing to do. Add your first task.").waitForExistence(timeout: 5),
                       "empty state not shown")
-        let rows = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
+        let rows = todoTitleRows(app)
         XCTAssertEqual(rows.count, 0, "no rows expected for an empty list")
 
         keepScreenshot(app, named: "AC24 empty state")
@@ -69,27 +68,5 @@ final class LaunchListUITests: XCTestCase {
         XCTAssertEqual(app.buttons.count, 0, "no retry or other control expected")
 
         keepScreenshot(app, named: "AC32 server down at launch")
-    }
-
-    // MARK: - Helpers
-
-    private func startServer() throws -> (StubServer, URL) {
-        continueAfterFailure = false
-        let server = StubServer()
-        let url = try server.start()
-        addTeardownBlock { server.stop() }
-        return (server, url)
-    }
-
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any)[identifier]
-    }
-
-    private func staticText(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
-
-    private func pause(seconds: TimeInterval) {
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "pause")], timeout: seconds)
     }
 }

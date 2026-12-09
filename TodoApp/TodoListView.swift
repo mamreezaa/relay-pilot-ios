@@ -34,7 +34,9 @@ struct TodoListView: View {
                         .frame(maxHeight: .infinity)
                 } else {
                     List(todos) { todo in
-                        TodoRow(todo: todo)
+                        TodoRow(todo: todo) {
+                            Task { await model.complete(todo.id) }
+                        }
                     }
                     .accessibilityIdentifier("todo-list")
                 }
@@ -45,6 +47,7 @@ struct TodoListView: View {
 
 private struct TodoRow: View {
     let todo: Todo
+    let onTap: () -> Void
 
     var body: some View {
         let symbol = TodoRowStyle.symbolName(done: todo.done)
@@ -56,5 +59,7 @@ private struct TodoRow: View {
                 .strikethrough(TodoRowStyle.isStruckThrough(done: todo.done))
                 .accessibilityIdentifier("todo-title-\(todo.id)")
         }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
     }
 }
