@@ -4,8 +4,9 @@
 Usage: check_merge_order.py BACKEND_JSON IOS_JSON
 
 Each file holds `gh pr list/view --json number,state,mergedAt` output: one PR object or
-a list of them. Exit 0 when the order satisfies AC2, 1 when it does not, 2 on usage or
-input errors.
+a list of them. Exit 0 when the order satisfies AC2; 2 on a usage error or when a file
+can't be read or isn't JSON; 1 (AC2 FAIL) for any other problem, including a wrong order
+or bad PR data such as a missing mergedAt.
 """
 import json
 import sys
