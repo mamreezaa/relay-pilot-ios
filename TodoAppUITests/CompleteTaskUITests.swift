@@ -62,6 +62,11 @@ final class CompleteTaskUITests: XCTestCase {
         title1.tap()
         title1.tap()
 
+        // All taps must land while the request is still in flight (R21).
+        XCTAssertEqual(server.requestCount("POST", "/todos/1/complete"), 1)
+        XCTAssertEqual(element(app, "todo-icon-1").value as? String, "circle",
+                       "taps must land before the response")
+
         XCTAssertTrue(waitForValue(element(app, "todo-icon-1"), Self.doneSymbol, timeout: 15),
                       "row did not take the done look")
         XCTAssertEqual(server.requestCount("POST", "/todos/1/complete"), 1)

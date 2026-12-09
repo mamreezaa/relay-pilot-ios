@@ -138,6 +138,9 @@ final class AddTaskUITests: XCTestCase {
         add.tap()
         add.tap()
 
+        // All taps must land while the request is still in flight (R21).
+        XCTAssertFalse(element(app, "todo-title-2").exists, "taps must land before the response")
+
         XCTAssertTrue(element(app, "todo-title-2").waitForExistence(timeout: 15), "new task did not appear")
         XCTAssertEqual(server.requestCount("POST", "/todos"), 1)
         XCTAssertEqual(todoTitleRows(app).count, 2)
