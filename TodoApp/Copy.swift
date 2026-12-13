@@ -5,4 +5,6 @@ enum Copy {
     static let serverDown = "Can't reach the server"
     static let newTaskPlaceholder = "New task"
     static let addButton = "Add"
+    static let searchPlaceholder = "Search tasks"
+    static let noMatch = "No tasks match your search."
 }

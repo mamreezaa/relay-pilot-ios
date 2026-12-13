@@ -49,4 +49,22 @@ extension XCTestCase {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
     }
+
+    /// Taps `field` and deletes its current text.
+    @MainActor
+    func clearText(_ field: XCUIElement) {
+        field.tap()
+        let current = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+    }
+
+    /// Dismisses the software keyboard by submitting the focused field.
+    @MainActor
+    func dismissKeyboard(_ app: XCUIApplication) {
+        guard app.keyboards.count > 0 else { return }
+        app.typeText("\n")
+        let gone = NSPredicate(format: "count == 0")
+        let exp = XCTNSPredicateExpectation(predicate: gone, object: app.keyboards)
+        _ = XCTWaiter().wait(for: [exp], timeout: 5)
+    }
 }
