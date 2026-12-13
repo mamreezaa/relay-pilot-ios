@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct TodoListView: View {
+    @Bindable var model: TodoListModel
+
+    var body: some View {
+        switch model.state {
+        case .loading:
+            ProgressView()
+                .accessibilityIdentifier("loading")
+        case .serverDown:
+            Text(Copy.serverDown)
+                .accessibilityIdentifier("server-down")
+        case .loaded(let todos):
+            VStack {
+                HStack {
+                    TextField(Copy.newTaskPlaceholder, text: $model.draft)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("new-task-field")
+                    Button(Copy.addButton) {
+                        Task { await model.add() }
+                    }
+                    .accessibilityIdentifier("add-button")
+                }
+                .padding(.horizontal)
+                if let addError = model.addError {
+                    Text(addError)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("add-error")
+                }
+                if todos.isEmpty {
+                    Text(Copy.emptyState)
+                        .accessibilityIdentifier("empty-state")
+                        .frame(maxHeight: .infinity)
+                } else {
+                    List(todos) { todo in
+                        TodoRow(todo: todo) {
+                            Task { await model.complete(todo.id) }
+                        }
+                    }
+                    .accessibilityIdentifier("todo-list")
+                }
+            }
+        }
+    }
+}
+
+private struct TodoRow: View {
+    let todo: Todo
+    let onTap: () -> Void
+
+    var body: some View {
+        let symbol = TodoRowStyle.symbolName(done: todo.done)
+        HStack {
+            Image(systemName: symbol)
+                .accessibilityIdentifier("todo-icon-\(todo.id)")
+                .accessibilityValue(symbol)
+            Text(todo.title)
+                .strikethrough(TodoRowStyle.isStruckThrough(done: todo.done))
+                .accessibilityIdentifier("todo-title-\(todo.id)")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+    }
+}

@@ -1,0 +1,7 @@
+TodoApp.xcodeproj/
+DerivedData/
+build/
+*.xcresult
+.superpowers/
+.DS_Store
+.ci-project.yml
