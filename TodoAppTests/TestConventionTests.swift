@@ -77,6 +77,14 @@ final class TestConventionTests: XCTestCase {
         XCTAssertTrue(text.contains("launchEnvironment[\"API_BASE_URL\"]"))
     }
 
+    func testAC60EveryIOSSearchACHasANamedTest() throws {
+        let files = try swiftFiles(in: "TodoAppUITests", suffix: ".swift") + swiftFiles(in: "TodoAppTests", suffix: ".swift")
+        let texts = try files.filter { $0.lastPathComponent != "TestConventionTests.swift" }.map(read)
+        for n in [41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 53, 56, 57, 58, 59, 61] {
+            XCTAssertTrue(texts.contains { Self.declaresTest(forAC: n, in: $0) }, "no test named testAC\(n)")
+        }
+    }
+
     func testAC36ReadmeDocumentsUITestCommand() throws {
         let text = try read(RepoRoot.url.appending(path: "README.md"))
         for needle in ["xcodebuild test", "-scheme TodoApp", "-only-testing:TodoAppUITests", "name=iPhone 17"] {

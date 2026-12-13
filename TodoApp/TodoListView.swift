@@ -11,7 +11,7 @@ struct TodoListView: View {
         case .serverDown:
             Text(Copy.serverDown)
                 .accessibilityIdentifier("server-down")
-        case .loaded(let todos):
+        case .loaded:
             VStack {
                 HStack {
                     TextField(Copy.newTaskPlaceholder, text: $model.draft)
@@ -28,17 +28,30 @@ struct TodoListView: View {
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("add-error")
                 }
-                if todos.isEmpty {
+                TextField(Copy.searchPlaceholder, text: $model.searchText)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("search-field")
+                    .padding(.horizontal)
+                switch model.listContent {
+                case .empty:
                     Text(Copy.emptyState)
                         .accessibilityIdentifier("empty-state")
                         .frame(maxHeight: .infinity)
-                } else {
-                    List(todos) { todo in
+                case .noMatch:
+                    Text(Copy.noMatch)
+                        .accessibilityIdentifier("no-match")
+                        .frame(maxHeight: .infinity)
+                case .todos(let shown):
+                    List(shown) { todo in
                         TodoRow(todo: todo) {
                             Task { await model.complete(todo.id) }
                         }
                     }
                     .accessibilityIdentifier("todo-list")
+                case nil:
+                    EmptyView()
                 }
             }
         }
