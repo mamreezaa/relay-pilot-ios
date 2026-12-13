@@ -6,12 +6,6 @@ final class SearchUITests: XCTestCase {
     private static let mixed = #"[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Call mom","done":true}]"#
     private static let doneMilk = #"[{"id":1,"title":"Buy milk","done":true},{"id":2,"title":"Call mom","done":false}]"#
 
-    private func launchLoaded(_ body: String) throws -> XCUIApplication {
-        let (server, url) = try startServer()
-        server.stub("GET", "/todos", .init(status: 200, body: body))
-        return launchApp(apiBaseURL: url)
-    }
-
     private func typeQuery(_ app: XCUIApplication, _ text: String) {
         let field = element(app, "search-field")
         XCTAssertTrue(field.waitForExistence(timeout: 10), "search field missing")
@@ -126,6 +120,7 @@ final class SearchUITests: XCTestCase {
         let app = launchApp(apiBaseURL: try StubServer.closedPortURL())
         XCTAssertTrue(staticText(app, "Can't reach the server").waitForExistence(timeout: 10))
         XCTAssertFalse(element(app, "search-field").exists)
+        keepScreenshot(app, named: "AC58 server down, no search field")
 
         let (server, url) = try startServer()
         server.stub("GET", "/todos", .init(status: 200, body: Self.mixed, delay: 3))

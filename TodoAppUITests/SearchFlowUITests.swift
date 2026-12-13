@@ -68,8 +68,7 @@ final class SearchFlowUITests: XCTestCase {
         newField.typeText("Call dad")
         XCTAssertEqual(newField.value as? String, "Call dad")
         element(app, "add-button").tap()
-        let posted = NSPredicate { _, _ in server.requestCount("POST", "/todos") == 1 }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: posted, object: nil)], timeout: 5), .completed)
+        XCTAssertTrue(waitForValue(newField, "New task", timeout: 10))
         XCTAssertEqual(server.requestCount("POST", "/todos"), 1)
         XCTAssertTrue(waitForValue(element(app, "search-field"), "milk"))
         XCTAssertTrue(element(app, "todo-title-1").exists)

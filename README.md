@@ -57,4 +57,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37 and the search ACs (AC41 to AC59 on iOS). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37 and the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
