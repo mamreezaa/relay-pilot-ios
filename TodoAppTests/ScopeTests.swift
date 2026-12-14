@@ -32,4 +32,18 @@ final class ScopeTests: XCTestCase {
         XCTAssertFalse(source.contains("\"DELETE\""))
         XCTAssertFalse(source.contains("\"PATCH\""))
     }
+
+    func testAC41AppSourcesUseNoSearchableOrToolbar() throws {
+        let dir = RepoRoot.url.appending(path: "TodoApp")
+        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertFalse(files.isEmpty, "no app sources found")
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertFalse(text.contains(".searchable"), "\(file.lastPathComponent) contains .searchable")
+            XCTAssertFalse(text.contains(".toolbar"), "\(file.lastPathComponent) contains .toolbar")
+        }
+        XCTAssertEqual(Copy.searchPlaceholder, "Search tasks")
+        XCTAssertEqual(Copy.noMatch, "No tasks match your search.")
+    }
 }

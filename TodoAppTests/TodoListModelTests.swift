@@ -361,6 +361,75 @@ final class TodoListModelTests: XCTestCase {
         await c.value
         XCTAssertEqual(m.state, .serverDown)
     }
+
+    // MARK: Search text
+
+    private let searchList = #"[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Call mom","done":false}]"#
+
+    func testAC57ChangingSearchTextSendsNoRequest() async {
+        let stub = StubTransport(status: 200, body: twoTasks)
+        let m = model(stub)
+        await m.loadOnLaunch()
+        let milkTodo = Todo(id: 1, title: "Buy milk", done: false)
+        let both = [milkTodo, Todo(id: 2, title: "Call mom", done: true)]
+        m.searchText = "milk"
+        XCTAssertEqual(m.listContent, .todos([milkTodo]))
+        m.searchText = "xyz"
+        XCTAssertEqual(m.listContent, .noMatch)
+        m.searchText = ""
+        XCTAssertEqual(m.listContent, .todos(both))
+        XCTAssertEqual(stub.requests.count, 1)
+    }
+
+    func testAC58ListContentIsNilUnlessLoaded() async {
+        let loading = model(StubTransport(status: 200, body: "[]"))
+        XCTAssertNil(loading.listContent)
+
+        let down = model(StubTransport(error: URLError(.cannotConnectToHost)))
+        await down.loadOnLaunch()
+        down.searchText = "milk"
+        XCTAssertEqual(down.state, .serverDown)
+        XCTAssertNil(down.listContent)
+    }
+
+    func testAC53SearchTextStartsEmpty() {
+        XCTAssertEqual(model(StubTransport(status: 200, body: "[]")).searchText, "")
+    }
+
+    func testAC56AddDuringSearchKeepsSearchTextAndHidesNonMatch() async {
+        let list = searchList
+        let (m, _) = await scripted(list: list) { r in reply(r, 201, #"{"id":3,"title":"Call dad","done":false}"#) }
+        m.searchText = "milk"
+        m.draft = "Call dad"
+        await m.add()
+        XCTAssertEqual(m.searchText, "milk")
+        XCTAssertEqual(m.listContent, .todos([Todo(id: 1, title: "Buy milk", done: false)]))
+        guard case .loaded(let todos) = m.state else { return XCTFail("not loaded") }
+        XCTAssertEqual(todos.count, 3)
+        m.searchText = ""
+        guard case .todos(let all) = m.listContent else { return XCTFail("no todos") }
+        XCTAssertEqual(all.map(\.id), [1, 2, 3])
+    }
+
+    func testAC56RejectedAddKeepsSearchText() async {
+        let list = searchList, bad = tooLong
+        let (m, _) = await scripted(list: list) { r in reply(r, 400, bad) }
+        m.searchText = "milk"
+        m.draft = "Call dad"
+        await m.add()
+        XCTAssertEqual(m.searchText, "milk")
+        XCTAssertNotNil(m.addError)
+    }
+
+    func testAC47CompleteDuringSearchKeepsSearchTextAndRow() async {
+        let list = #"[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Call mom","done":false},{"id":3,"title":"Buy bread","done":false}]"#
+        let body = done1
+        let (m, _) = await scripted(list: list) { r in reply(r, 200, body) }
+        m.searchText = "buy"
+        await m.complete(1)
+        XCTAssertEqual(m.searchText, "buy")
+        XCTAssertEqual(m.listContent, .todos([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 3, title: "Buy bread", done: false)]))
+    }
 }
 
 private func reply(_ request: URLRequest, _ status: Int, _ body: String) -> (Data, URLResponse) {

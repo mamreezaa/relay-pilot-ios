@@ -14,11 +14,18 @@ final class TodoListModel {
     var draft: String = "" {
         didSet { if draft != oldValue { addError = nil } }
     }
+    /// In-memory only; never persisted. Filtering is local and makes no API call.
+    var searchText: String = ""
     private(set) var addError: String? = nil
     private(set) var isAdding = false
     private(set) var completingIDs: Set<Int> = []
     private let client: APIClient
     private var hasLoaded = false
+
+    var listContent: TodoListContent? {
+        guard case .loaded(let todos) = state else { return nil }
+        return TodoSearch.content(todos, query: searchText)
+    }
 
     init(client: APIClient) {
         self.client = client
