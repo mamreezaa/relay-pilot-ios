@@ -20,6 +20,7 @@ final class GroupLaunchUITests: XCTestCase {
         XCTAssertFalse(loading.exists, "progress indicator still shown after load")
         XCTAssertEqual(server.requestCount("GET", "/todos"), 1)
         XCTAssertEqual(server.requestCount("GET", "/groups"), 1)
+        keepScreenshot(app, named: "AC94 loaded after both lists arrive")
     }
 
     private func assertServerDown(_ app: XCUIApplication) {

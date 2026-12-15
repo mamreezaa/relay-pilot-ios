@@ -104,6 +104,7 @@ final class GroupListUITests: XCTestCase {
         XCTAssertTrue(element(app, "empty-state").waitForExistence(timeout: 10), "empty state missing")
         typeQuery(app, "milk")
         XCTAssertTrue(element(app, "empty-state").exists, "empty state hidden by query")
+        XCTAssertFalse(element(app, "no-match").exists, "no-match shown instead of empty state")
         app.terminate()
 
         server.stub("GET", "/groups", .init(status: 200, body: Self.onlyWork))

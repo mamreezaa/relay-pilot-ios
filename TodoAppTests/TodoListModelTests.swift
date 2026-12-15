@@ -46,13 +46,36 @@ final class TodoListModelTests: XCTestCase {
         return (m, gate, task)
     }
 
+    /// Polls `condition` until true or `timeout` passes; on timeout fails the test at the caller's line and returns false.
+    private func waitUntil(_ description: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line,
+                           _ condition: () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() >= deadline {
+                XCTFail("timed out waiting for \(description)", file: file, line: line)
+                return false
+            }
+            await Task.yield()
+        }
+        return true
+    }
+
+    /// Frees every held request so the load task can finish and no continuation is leaked.
+    private func releaseAll(_ gate: GatedTransport, _ paths: [String]) {
+        for path in paths { gate.release(path: path, status: 500, body: "{}") }
+    }
+
     func testAC94StaysLoadingUntilBothListsArrive() async {
         let tasks = #"[{"id":1,"title":"Buy milk","done":false,"groupId":1}]"#
         let groups = #"[{"id":1,"name":"Groceries"}]"#
         for held in ["/groups", "/todos"] {
             let (m, gate, task) = await launchHolding([held], todos: tasks)
             // The other request has had time to be sent; one is still held.
-            while gate.requests.count < 2 { await Task.yield() }
+            guard await waitUntil("both requests to be sent", { gate.requests.count >= 2 }) else {
+                releaseAll(gate, [held])
+                await task.value
+                return
+            }
             XCTAssertEqual(m.state, .loading, held)
             XCTAssertEqual(m.groups, [], held)
             gate.release(path: held, status: 200, body: held == "/groups" ? groups : tasks)
@@ -79,7 +102,11 @@ final class TodoListModelTests: XCTestCase {
         for (failing, pending) in [("/todos", "/groups"), ("/groups", "/todos")] {
             let (m, gate, task) = await launchHolding(["/todos", "/groups"])
             gate.release(path: failing, status: 500, body: "{}")
-            while m.state != .serverDown { await Task.yield() }
+            guard await waitUntil("server-down state (\(failing) failed)", { m.state == .serverDown }) else {
+                releaseAll(gate, [pending])
+                await task.value
+                return
+            }
             XCTAssertEqual(m.state, .serverDown, failing)
             gate.release(path: pending, status: 200, body: "[]")
             await task.value

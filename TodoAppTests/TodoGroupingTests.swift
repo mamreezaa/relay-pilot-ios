@@ -16,6 +16,11 @@ final class TodoGroupingTests: XCTestCase {
             GroupSection(group: groceries, todos: [milk]),
             GroupSection(group: work, todos: []),
         ]))
+        // Sections follow the order given (neither id nor name order).
+        XCTAssertEqual(content([milk, mom], [work, groceries]), .grouped(ungrouped: [mom], sections: [
+            GroupSection(group: work, todos: []),
+            GroupSection(group: groceries, todos: [milk]),
+        ]))
     }
 
     func testAC71TaskWithUnknownGroupIsUngrouped() {
@@ -31,7 +36,8 @@ final class TodoGroupingTests: XCTestCase {
             Todo(id: 2, title: "B", done: false, groupId: 2),
             Todo(id: 3, title: "C", done: false, groupId: 1),
         ]
-        guard case .grouped(_, let sections) = content(todos, [groceries, work]) else { return XCTFail("not grouped") }
+        guard case .grouped(let ungrouped, let sections) = content(todos, [groceries, work]) else { return XCTFail("not grouped") }
+        XCTAssertEqual(ungrouped, [])
         XCTAssertEqual(sections[0].todos.map(\.id), [1, 3])
         XCTAssertEqual(sections[1].todos.map(\.id), [2])
     }
