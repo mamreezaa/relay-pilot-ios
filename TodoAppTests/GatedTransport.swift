@@ -33,12 +33,12 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
         }
     }
 
-    /// Resumes the oldest pending POST.
+    /// Resumes the oldest held request.
     func release(status: Int, body: String) {
         release(where: { _ in true }, status: status, body: body)
     }
 
-    /// Resumes the oldest pending POST whose URL path equals `path`.
+    /// Resumes the oldest held request whose URL path equals `path`.
     func release(path: String, status: Int, body: String) {
         release(where: { $0.url?.path == path }, status: status, body: body)
     }

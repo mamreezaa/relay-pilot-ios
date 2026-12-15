@@ -70,17 +70,20 @@ final class TodoListModelTests: XCTestCase {
         let groups = #"[{"id":1,"name":"Groceries"}]"#
         for held in ["/groups", "/todos"] {
             let (m, gate, task) = await launchHolding([held], todos: tasks)
-            // The other request has had time to be sent; one is still held.
             guard await waitUntil("both requests to be sent", { gate.requests.count >= 2 }) else {
                 releaseAll(gate, [held])
                 await task.value
                 return
             }
+            // "Sent" is not "processed": give the model time to handle the response that is not held.
+            try? await Task.sleep(for: .milliseconds(100))
             XCTAssertEqual(m.state, .loading, held)
             XCTAssertEqual(m.groups, [], held)
             gate.release(path: held, status: 200, body: held == "/groups" ? groups : tasks)
             await task.value
             XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: false, groupId: 1)]), held)
+            // GatedTransport answers GET /groups with [] when it is not held.
+            XCTAssertEqual(m.groups, held == "/groups" ? [TodoGroup(id: 1, name: "Groceries")] : [], held)
         }
     }
 
