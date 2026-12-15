@@ -7,4 +7,5 @@ enum Copy {
     static let addButton = "Add"
     static let searchPlaceholder = "Search tasks"
     static let noMatch = "No tasks match your search."
+    static let emptyGroup = "No tasks in this group."
 }
