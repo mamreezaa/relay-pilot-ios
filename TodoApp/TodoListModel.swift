@@ -29,6 +29,10 @@ final class TodoListModel {
         return TodoSearch.content(todos, query: searchText)
     }
 
+    var groupedContent: GroupedListContent? {
+        listContent.map { TodoGrouping.content($0, groups: groups, query: searchText) }
+    }
+
     init(client: APIClient) {
         self.client = client
     }

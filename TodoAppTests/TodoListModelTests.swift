@@ -510,6 +510,40 @@ final class TodoListModelTests: XCTestCase {
         XCTAssertEqual(m.searchText, "buy")
         XCTAssertEqual(m.listContent, .todos([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 3, title: "Buy bread", done: false)]))
     }
+
+    func testAC73CompleteKeepsTaskInItsGroup() async {
+        let list = #"[{"id":1,"title":"Buy milk","done":false,"groupId":1},{"id":3,"title":"Buy bread","done":false,"groupId":1}]"#
+        let stub = StubTransport { request in
+            if request.httpMethod == "GET", request.url?.path == "/groups" {
+                return reply(request, 200, #"[{"id":1,"name":"Groceries"}]"#)
+            }
+            if request.httpMethod == "POST" {
+                return reply(request, 200, #"{"id":1,"title":"Buy milk","done":true,"groupId":1}"#)
+            }
+            return reply(request, 200, list)
+        }
+        let m = model(stub)
+        await m.loadOnLaunch()
+        await m.complete(1)
+        let groceries = TodoGroup(id: 1, name: "Groceries")
+        XCTAssertEqual(m.groupedContent, .grouped(ungrouped: [], sections: [
+            GroupSection(group: groceries, todos: [
+                Todo(id: 1, title: "Buy milk", done: true, groupId: 1),
+                Todo(id: 3, title: "Buy bread", done: false, groupId: 1),
+            ]),
+        ]))
+        XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos", "POST /todos/1/complete"])
+    }
+
+    func testAC95GroupedContentIsNilUnlessLoaded() async {
+        let loading = model(StubTransport(status: 200, body: "[]"))
+        XCTAssertNil(loading.groupedContent)
+
+        let down = model(StubTransport(error: URLError(.cannotConnectToHost)))
+        await down.loadOnLaunch()
+        XCTAssertEqual(down.state, .serverDown)
+        XCTAssertNil(down.groupedContent)
+    }
 }
 
 private func reply(_ request: URLRequest, _ status: Int, _ body: String) -> (Data, URLResponse) {
