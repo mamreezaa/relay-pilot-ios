@@ -11,6 +11,8 @@ final class TodoListModel {
     }
 
     private(set) var state: State = .loading
+    /// API order (oldest first). Set just before `state` becomes `.loaded`.
+    private(set) var groups: [TodoGroup] = []
     var draft: String = "" {
         didSet { if draft != oldValue { addError = nil } }
     }
@@ -34,11 +36,33 @@ final class TodoListModel {
     func loadOnLaunch() async {
         guard !hasLoaded else { return }
         hasLoaded = true
-        do {
-            state = .loaded(try await client.fetchTodos())
-        } catch {
-            state = .serverDown
+        // Both requests are always sent and run to completion. A failure shows
+        // server-down at once, without waiting for the other request.
+        var todos: [Todo]?
+        var groups: [TodoGroup]?
+        await withTaskGroup(of: LaunchResult.self) { [client] group in
+            group.addTask { (try? await client.fetchTodos()).map(LaunchResult.todos) ?? .failed }
+            group.addTask { (try? await client.fetchGroups()).map(LaunchResult.groups) ?? .failed }
+            for await result in group {
+                switch result {
+                case .todos(let loaded): todos = loaded
+                case .groups(let loaded): groups = loaded
+                case .failed: state = .serverDown
+                }
+            }
         }
+        guard let todos, let groups else {
+            state = .serverDown
+            return
+        }
+        self.groups = groups
+        state = .loaded(todos)
+    }
+
+    private enum LaunchResult: Sendable {
+        case todos([Todo])
+        case groups([TodoGroup])
+        case failed
     }
 
     func add() async {

@@ -39,7 +39,9 @@ final class StubServer: @unchecked Sendable {
     private var listener: NWListener?
     private var listenerCancelled: DispatchSemaphore?
     private var listenerError: NWError?
-    private var routes: [String: Response] = [:]
+    private var routes: [String: Response] = [
+        "GET /groups": Response(status: 200, body: "[]"),
+    ]
     private var requests: [RecordedRequest] = []
     private var connections: [ObjectIdentifier: NWConnection] = [:]
 

@@ -19,7 +19,73 @@ final class TodoListModelTests: XCTestCase {
         let m = model(stub)
         await m.loadOnLaunch()
         await m.loadOnLaunch()
-        XCTAssertEqual(stub.requests.count, 1)
+        XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos"])
+    }
+
+    // MARK: Groups at launch
+
+    func testAC94LaunchRequestsEachListOnceAndKeepsGroups() async {
+        let tasks = #"[{"id":1,"title":"Buy milk","done":false,"groupId":1},{"id":2,"title":"Call mom","done":true}]"#
+        let stub = StubTransport(status: 200, body: tasks, groupsBody: #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"}]"#)
+        let m = model(stub)
+        await m.loadOnLaunch()
+        await m.loadOnLaunch()
+        XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos"])
+        XCTAssertEqual(m.groups, [TodoGroup(id: 1, name: "Groceries"), TodoGroup(id: 2, name: "Work")])
+        XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: false, groupId: 1), Todo(id: 2, title: "Call mom", done: true)]))
+    }
+
+    /// Starts `loadOnLaunch` with `held` GETs gated; returns once every held request has arrived.
+    private func launchHolding(_ held: Set<String>, todos: String = "[]") async -> (TodoListModel, GatedTransport, Task<Void, Never>) {
+        let arrived = expectation(description: "held GETs arrived")
+        arrived.expectedFulfillmentCount = held.count
+        let gate = GatedTransport(listBody: todos, heldGETPaths: held) { arrived.fulfill() }
+        let m = model(gate)
+        let task = Task { await m.loadOnLaunch() }
+        await fulfillment(of: [arrived], timeout: 5)
+        return (m, gate, task)
+    }
+
+    func testAC94StaysLoadingUntilBothListsArrive() async {
+        let tasks = #"[{"id":1,"title":"Buy milk","done":false,"groupId":1}]"#
+        let groups = #"[{"id":1,"name":"Groceries"}]"#
+        for held in ["/groups", "/todos"] {
+            let (m, gate, task) = await launchHolding([held], todos: tasks)
+            // The other request has had time to be sent; one is still held.
+            while gate.requests.count < 2 { await Task.yield() }
+            XCTAssertEqual(m.state, .loading, held)
+            XCTAssertEqual(m.groups, [], held)
+            gate.release(path: held, status: 200, body: held == "/groups" ? groups : tasks)
+            await task.value
+            XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: false, groupId: 1)]), held)
+        }
+    }
+
+    func testAC95EitherLaunchFailureIsServerDown() async {
+        let stubs = [
+            StubTransport(status: 200, body: "[]", groupsStatus: 500, groupsBody: "{}"),
+            StubTransport(status: 500, body: "{}"),
+        ]
+        for stub in stubs {
+            let m = model(stub)
+            await m.loadOnLaunch()
+            XCTAssertEqual(m.state, .serverDown)
+            XCTAssertNil(m.listContent)
+            XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos"])
+        }
+    }
+
+    func testAC95FailureShowsServerDownWhileOtherRequestIsPending() async {
+        for (failing, pending) in [("/todos", "/groups"), ("/groups", "/todos")] {
+            let (m, gate, task) = await launchHolding(["/todos", "/groups"])
+            gate.release(path: failing, status: 500, body: "{}")
+            while m.state != .serverDown { await Task.yield() }
+            XCTAssertEqual(m.state, .serverDown, failing)
+            gate.release(path: pending, status: 200, body: "[]")
+            await task.value
+            XCTAssertEqual(m.state, .serverDown, failing)
+            XCTAssertEqual(sentSorted(gate.requests), ["GET /groups", "GET /todos"], failing)
+        }
     }
 
     func testAC22LoadOnLaunchShowsTasksInAPIOrder() async {
@@ -52,9 +118,16 @@ final class TodoListModelTests: XCTestCase {
     private let mom = Todo(id: 1, title: "Call mom", done: false)
     private let milkTodo = Todo(id: 2, title: "Buy milk", done: false)
 
+    /// The `GET /groups` answer every inline handler shares: no groups.
+    private nonisolated static func emptyGroups(_ request: URLRequest) -> (Data, URLResponse)? {
+        guard request.httpMethod == "GET", request.url?.path == "/groups" else { return nil }
+        return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
     private func loadedModel(postStatus: Int, postBody: String) async -> (TodoListModel, StubTransport) {
         let list = callMom
         let stub = StubTransport { request in
+            if let groups = Self.emptyGroups(request) { return groups }
             if request.httpMethod == "POST" {
                 return (Data(postBody.utf8), HTTPURLResponse(url: request.url!, statusCode: postStatus, httpVersion: nil, headerFields: nil)!)
             }
@@ -63,6 +136,11 @@ final class TodoListModelTests: XCTestCase {
         let m = model(stub)
         await m.loadOnLaunch()
         return (m, stub)
+    }
+
+    /// Every recorded request as "METHOD /path", sorted, so exact lists can be compared.
+    private func sentSorted(_ requests: [URLRequest]) -> [String] {
+        requests.map { "\($0.httpMethod ?? "?") \($0.url?.path ?? "?")" }.sorted()
     }
 
     private func posts(_ stub: StubTransport) -> [URLRequest] {
@@ -104,7 +182,7 @@ final class TodoListModelTests: XCTestCase {
         await down.loadOnLaunch()
         down.draft = "Buy milk"
         await down.add()
-        XCTAssertEqual(downStub.requests.count, 1)
+        XCTAssertEqual(sentSorted(downStub.requests), ["GET /groups", "GET /todos"])
         XCTAssertEqual(down.state, .serverDown)
     }
 
@@ -157,6 +235,7 @@ final class TodoListModelTests: XCTestCase {
         nonisolated(unsafe) var n = 0
         let list = callMom, created = milk, bad = tooLong
         let stub = StubTransport { request in
+            if let groups = Self.emptyGroups(request) { return groups }
             let status: Int, body: String
             if request.httpMethod == "POST" {
                 let k = count.withLock { n += 1; return n }
@@ -184,6 +263,7 @@ final class TodoListModelTests: XCTestCase {
     /// Loads `list` via GET; every POST goes through `postHandler`.
     private func scripted(list: String, post: @escaping @Sendable (URLRequest) throws -> (Data, URLResponse)) async -> (TodoListModel, StubTransport) {
         let stub = StubTransport { request in
+            if let groups = Self.emptyGroups(request) { return groups }
             if request.httpMethod == "POST" { return try post(request) }
             return (Data(list.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
@@ -210,7 +290,7 @@ final class TodoListModelTests: XCTestCase {
         let (m, stub) = await scripted(list: twoTasks) { r in reply(r, 200, body) }
         await m.complete(1)
         XCTAssertEqual(m.state, .loaded([Todo(id: 1, title: "Buy milk", done: true), Todo(id: 2, title: "Call mom", done: true)]))
-        XCTAssertEqual(stub.requests.count, 2)
+        XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos", "POST /todos/1/complete"])
         XCTAssertEqual(posts(stub).map { $0.url!.path }, ["/todos/1/complete"])
     }
 
@@ -246,7 +326,7 @@ final class TodoListModelTests: XCTestCase {
         let down = model(downStub)
         await down.loadOnLaunch()
         await down.complete(1)
-        XCTAssertEqual(downStub.requests.count, 1)
+        XCTAssertEqual(sentSorted(downStub.requests), ["GET /groups", "GET /todos"])
         XCTAssertEqual(down.state, .serverDown)
 
         let body = done1
@@ -378,7 +458,7 @@ final class TodoListModelTests: XCTestCase {
         XCTAssertEqual(m.listContent, .noMatch)
         m.searchText = ""
         XCTAssertEqual(m.listContent, .todos(both))
-        XCTAssertEqual(stub.requests.count, 1)
+        XCTAssertEqual(sentSorted(stub.requests), ["GET /groups", "GET /todos"])
     }
 
     func testAC58ListContentIsNilUnlessLoaded() async {

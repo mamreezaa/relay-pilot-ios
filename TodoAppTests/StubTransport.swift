@@ -14,10 +14,12 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         self.handler = handler
     }
 
-    convenience init(status: Int, body: String) {
+    /// `status`/`body` answer every request except `GET /groups`, which gets `groupsStatus`/`groupsBody`.
+    convenience init(status: Int, body: String, groupsStatus: Int = 200, groupsBody: String = "[]") {
         self.init { request in
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
-            return (Data(body.utf8), response)
+            let isGroups = request.httpMethod == "GET" && request.url?.path == "/groups"
+            let response = HTTPURLResponse(url: request.url!, statusCode: isGroups ? groupsStatus : status, httpVersion: nil, headerFields: nil)!
+            return (Data((isGroups ? groupsBody : body).utf8), response)
         }
     }
 
