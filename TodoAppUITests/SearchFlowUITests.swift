@@ -94,9 +94,9 @@ final class SearchFlowUITests: XCTestCase {
         XCTAssertTrue(element(app, "no-match").waitForExistence(timeout: 5))
         clearText(element(app, "search-field"))
         XCTAssertTrue(element(app, "todo-title-2").waitForExistence(timeout: 5))
-        XCTAssertEqual(server.recordedRequests.count, 1)
-        XCTAssertEqual(server.recordedRequests.first?.method, "GET")
-        XCTAssertEqual(server.recordedRequests.first?.path, "/todos")
+        XCTAssertEqual(server.recordedRequests.count, 2)
+        XCTAssertEqual(server.requestCount("GET", "/groups"), 1)
+        XCTAssertEqual(server.requestCount("GET", "/todos"), 1)
         keepScreenshot(app, named: "AC57 searching sends no request")
     }
 }

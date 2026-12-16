@@ -39,7 +39,9 @@ final class StubServer: @unchecked Sendable {
     private var listener: NWListener?
     private var listenerCancelled: DispatchSemaphore?
     private var listenerError: NWError?
-    private var routes: [String: Response] = [:]
+    private var routes: [String: Response] = [
+        "GET /groups": Response(status: 200, body: "[]"),
+    ]
     private var requests: [RecordedRequest] = []
     private var connections: [ObjectIdentifier: NWConnection] = [:]
 
@@ -276,6 +278,7 @@ final class StubServer: @unchecked Sendable {
         case 204: "No Content"
         case 400: "Bad Request"
         case 404: "Not Found"
+        case 409: "Conflict"
         case 500: "Internal Server Error"
         case 503: "Service Unavailable"
         default: "Status \(status)"

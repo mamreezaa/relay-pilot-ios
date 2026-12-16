@@ -32,44 +32,69 @@ struct APIClient: Sendable {
     }
 
     func fetchTodos() async throws -> [Todo] {
+        try await fetchList(listTodosRequest())
+    }
+
+    func listGroupsRequest() -> URLRequest {
+        var request = URLRequest(url: baseURL.appending(path: "groups"))
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func fetchGroups() async throws -> [TodoGroup] {
+        try await fetchList(listGroupsRequest())
+    }
+
+    private func fetchList<Element: Decodable>(_ request: URLRequest) async throws -> [Element] {
         do {
-            let (data, response) = try await transport.data(for: listTodosRequest())
+            let (data, response) = try await transport.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw APIError.serverUnreachable
             }
-            return try JSONDecoder().decode([Todo].self, from: data)
+            return try JSONDecoder().decode([Element].self, from: data)
         } catch {
             throw APIError.serverUnreachable
         }
     }
 
-    func createTodoRequest(title: String) -> URLRequest {
-        var request = URLRequest(url: baseURL.appending(path: "todos"))
+    func createTodoRequest(title: String, groupId: Int? = nil) -> URLRequest {
+        createRequest(path: "todos", body: CreateTodoBody(title: title, groupId: groupId))
+    }
+
+    func createTodo(title: String, groupId: Int? = nil) async throws -> Todo {
+        try await create(createTodoRequest(title: title, groupId: groupId), rejectedStatuses: [400])
+    }
+
+    func createGroupRequest(name: String) -> URLRequest {
+        createRequest(path: "groups", body: CreateGroupBody(name: name))
+    }
+
+    func createGroup(name: String) async throws -> TodoGroup {
+        try await create(createGroupRequest(name: name), rejectedStatuses: [400, 409])
+    }
+
+    private func createRequest(path: String, body: some Encodable) -> URLRequest {
+        var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
-        request.httpBody = try? encoder.encode(CreateBody(title: title))
+        request.httpBody = try? encoder.encode(body)
         return request
     }
 
-    func createTodo(title: String) async throws -> Todo {
-        let (data, status) = try await send(createTodoRequest(title: title))
-        switch status {
-        case 201:
-            guard let todo = try? JSONDecoder().decode(Todo.self, from: data) else {
-                throw APIError.serverUnreachable
-            }
-            return todo
-        case 400:
-            guard let body = try? JSONDecoder().decode(ErrorBody.self, from: data) else {
-                throw APIError.serverUnreachable
-            }
-            throw APIError.rejected(body.error)
-        default:
-            throw APIError.serverUnreachable
+    /// `201` decodes the created item, `rejectedStatuses` carry the API's message, anything else is unreachable.
+    private func create<Created: Decodable>(_ request: URLRequest, rejectedStatuses: Set<Int>) async throws -> Created {
+        let (data, status) = try await send(request)
+        if status == 201, let created = try? JSONDecoder().decode(Created.self, from: data) {
+            return created
         }
+        if rejectedStatuses.contains(status), let body = try? JSONDecoder().decode(ErrorBody.self, from: data) {
+            throw APIError.rejected(body.error)
+        }
+        throw APIError.serverUnreachable
     }
 
     func completeTodoRequest(id: Int) -> URLRequest {
@@ -100,8 +125,14 @@ struct APIClient: Sendable {
     }
 }
 
-private struct CreateBody: Encodable {
+private struct CreateTodoBody: Encodable {
     let title: String
+    /// Left out of the JSON when nil.
+    let groupId: Int?
+}
+
+private struct CreateGroupBody: Encodable {
+    let name: String
 }
 
 private struct ErrorBody: Decodable {

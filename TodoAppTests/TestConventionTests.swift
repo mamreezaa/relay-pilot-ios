@@ -39,6 +39,21 @@ final class TestConventionTests: XCTestCase {
         return problems
     }
 
+    /// Names of all tests declared in `text`, in order.
+    static func testNames(in text: String) -> [String] {
+        text.matches(of: /func (test\w+)\(/).map { String($0.1) }
+    }
+
+    /// The code lines of test `name`, without comment lines; nil when it is not declared.
+    static func testBody(_ name: String, in text: String) -> String? {
+        guard let start = text.range(of: "func \(name)(") else { return nil }
+        let rest = text[start.upperBound...]
+        let end = rest.range(of: "func ")?.lowerBound ?? rest.endIndex
+        return rest[..<end].split(separator: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
     func testAC34EveryACFrom21To33HasANamedTest() throws {
         let files = try swiftFiles(in: "TodoAppTests") + swiftFiles(in: "TodoAppUITests")
         XCTAssertFalse(files.isEmpty, "no test sources found")
@@ -82,6 +97,70 @@ final class TestConventionTests: XCTestCase {
         let texts = try files.filter { $0.lastPathComponent != "TestConventionTests.swift" }.map(read)
         for n in [41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 53, 56, 57, 58, 59, 61] {
             XCTAssertTrue(texts.contains { Self.declaresTest(forAC: n, in: $0) }, "no test named testAC\(n)")
+        }
+    }
+
+    func testAC106EveryGroupACHasANamedTest() throws {
+        let files = try swiftFiles(in: "TodoAppTests") + swiftFiles(in: "TodoAppUITests")
+        let texts = try files.filter { $0.lastPathComponent != "TestConventionTests.swift" }.map(read)
+        for n in Array(62...71) + Array(73...79) + Array(94...100) + [102, 108] {
+            XCTAssertTrue(texts.contains { Self.declaresTest(forAC: n, in: $0) }, "no test named testAC\(n)")
+        }
+    }
+
+    func testAC106GroupUITestsUseNewACNumbersAndKeepScreenshots() throws {
+        for name in ["GroupLaunchUITests", "GroupListUITests", "GroupControlsUITests", "CreateGroupUITests", "AddToGroupUITests"] {
+            let text = try read(RepoRoot.url.appending(path: "TodoAppUITests/\(name).swift"))
+            let problems = Self.uiTestProblems(in: text, file: name)
+            XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
+            for test in Self.testNames(in: text) {
+                let number = test.prefixMatch(of: /testAC(\d+)/).flatMap { Int($0.1) } ?? 0
+                XCTAssertGreaterThanOrEqual(number, 62, "\(name): \(test) must be named testAC<n> with n of 62 or more")
+            }
+        }
+    }
+
+    func testAC106CIRunsUnitTestsForNameRulesGroupingAndSearch() throws {
+        // A whole line of its own: the script also prints this option in an echo.
+        let options = try read(RepoRoot.url.appending(path: "ci/test.sh"))
+            .split(separator: "\n")
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \\")) }
+        XCTAssertTrue(options.contains("-only-testing:TodoAppTests"), "ci/test.sh must run all of TodoAppTests")
+        for name in ["GroupNameTests", "TodoGroupingTests", "TodoSearchTests"] {
+            let text = try read(RepoRoot.url.appending(path: "TodoAppTests/\(name).swift"))
+            XCTAssertFalse(Self.testNames(in: text).isEmpty, "\(name) declares no tests")
+        }
+    }
+
+    func testAC107ChangedSignedOffTestsKeepTheirNames() throws {
+        let changed = [
+            "TodoAppUITests/ScopeUITests.swift": ["testAC37NoOutOfScopeControlsAndSwipeRevealsNothing"],
+            "TodoAppUITests/SearchUITests.swift": [
+                "testAC41SearchFieldSitsBetweenAddRowAndListAndAddsNoButton",
+                "testAC59NoOutOfScopeSearchControls",
+            ],
+            "TodoAppUITests/SearchFlowUITests.swift": ["testAC57SearchingSendsNoRequest"],
+            "TodoAppTests/TodoListModelTests.swift": [
+                "testAC23LoadOnLaunchFetchesExactlyOnce",
+                "testAC26AddBeforeListLoadsOrWhenServerDownSendsNothing",
+                "testAC29CompleteMarksRowDoneInPlace",
+                "testAC30CompleteWhenNotLoadedSendsNothing",
+                "testAC57ChangingSearchTextSendsNoRequest",
+            ],
+        ]
+        for (path, names) in changed {
+            let declared = Self.testNames(in: try read(RepoRoot.url.appending(path: path)))
+            for name in names {
+                XCTAssertTrue(declared.contains(name), "\(path) no longer declares \(name)")
+            }
+        }
+        let flow = try read(RepoRoot.url.appending(path: "TodoAppUITests/SearchFlowUITests.swift"))
+        let body = try XCTUnwrap(Self.testBody("testAC57SearchingSendsNoRequest", in: flow))
+        for path in ["/groups", "/todos"] {
+            XCTAssertTrue(
+                body.contains("XCTAssertEqual(server.requestCount(\"GET\", \"\(path)\"), 1)"),
+                "testAC57SearchingSendsNoRequest must expect one GET \(path)"
+            )
         }
     }
 

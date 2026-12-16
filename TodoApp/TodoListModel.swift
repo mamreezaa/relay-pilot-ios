@@ -11,6 +11,8 @@ final class TodoListModel {
     }
 
     private(set) var state: State = .loading
+    /// API order (oldest first). Set just before `state` becomes `.loaded`.
+    private(set) var groups: [TodoGroup] = []
     var draft: String = "" {
         didSet { if draft != oldValue { addError = nil } }
     }
@@ -18,6 +20,13 @@ final class TodoListModel {
     var searchText: String = ""
     private(set) var addError: String? = nil
     private(set) var isAdding = false
+    var newGroupName: String = "" {
+        didSet { if newGroupName != oldValue { groupError = nil } }
+    }
+    private(set) var groupError: String? = nil
+    private(set) var isCreatingGroup = false
+    /// The group new tasks go into; nil is 'No group'. In-memory only.
+    var selectedGroupID: Int? = nil
     private(set) var completingIDs: Set<Int> = []
     private let client: APIClient
     private var hasLoaded = false
@@ -27,6 +36,10 @@ final class TodoListModel {
         return TodoSearch.content(todos, query: searchText)
     }
 
+    var groupedContent: GroupedListContent? {
+        listContent.map { TodoGrouping.content($0, groups: groups, query: searchText) }
+    }
+
     init(client: APIClient) {
         self.client = client
     }
@@ -34,11 +47,33 @@ final class TodoListModel {
     func loadOnLaunch() async {
         guard !hasLoaded else { return }
         hasLoaded = true
-        do {
-            state = .loaded(try await client.fetchTodos())
-        } catch {
-            state = .serverDown
+        // Both requests are always sent and run to completion. A failure shows
+        // server-down at once, without waiting for the other request.
+        var todos: [Todo]?
+        var groups: [TodoGroup]?
+        await withTaskGroup(of: LaunchResult.self) { [client] group in
+            group.addTask { (try? await client.fetchTodos()).map(LaunchResult.todos) ?? .failed }
+            group.addTask { (try? await client.fetchGroups()).map(LaunchResult.groups) ?? .failed }
+            for await result in group {
+                switch result {
+                case .todos(let loaded): todos = loaded
+                case .groups(let loaded): groups = loaded
+                case .failed: state = .serverDown
+                }
+            }
         }
+        guard let todos, let groups else {
+            state = .serverDown
+            return
+        }
+        self.groups = groups
+        state = .loaded(todos)
+    }
+
+    private enum LaunchResult: Sendable {
+        case todos([Todo])
+        case groups([TodoGroup])
+        case failed
     }
 
     func add() async {
@@ -49,13 +84,44 @@ final class TodoListModel {
         isAdding = true
         defer { isAdding = false }
         do {
-            let created = try await client.createTodo(title: title)
+            let created = try await client.createTodo(title: title, groupId: selectedGroupID)
             guard case .loaded(let current) = state else { return }
             state = .loaded(current + [created])
             draft = ""
             addError = nil
         } catch APIError.rejected(let message) {
             addError = message
+        } catch {
+            state = .serverDown
+        }
+    }
+
+    func createGroup() async {
+        guard case .loaded = state else { return }
+        guard !isCreatingGroup else { return }
+        let name: String
+        switch GroupName.check(newGroupName, existing: groups) {
+        case .empty:
+            return
+        case .tooLong:
+            groupError = Copy.groupNameLength
+            return
+        case .duplicate:
+            groupError = Copy.groupNameTaken
+            return
+        case .valid(let trimmed):
+            name = trimmed
+        }
+        isCreatingGroup = true
+        defer { isCreatingGroup = false }
+        do {
+            let created = try await client.createGroup(name: name)
+            guard case .loaded = state else { return }
+            groups.append(created)
+            newGroupName = ""
+            groupError = nil
+        } catch APIError.rejected(let message) {
+            groupError = message
         } catch {
             state = .serverDown
         }

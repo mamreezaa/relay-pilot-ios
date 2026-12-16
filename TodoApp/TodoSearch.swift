@@ -7,9 +7,17 @@ enum TodoListContent: Equatable {
 }
 
 enum TodoSearch {
+    static func isActive(_ query: String) -> Bool {
+        !trimmed(query).isEmpty
+    }
+
+    private static func trimmed(_ query: String) -> String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     static func filter(_ todos: [Todo], query: String) -> [Todo] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if q.isEmpty { return todos }
+        guard isActive(query) else { return todos }
+        let q = trimmed(query)
         return todos.filter { $0.title.range(of: q, options: .caseInsensitive) != nil }
     }
 
