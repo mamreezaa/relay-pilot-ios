@@ -196,6 +196,87 @@ final class APIClientTests: XCTestCase {
         }
     }
 
+    func testAC62CreateGroupRequestIsPOSTGroupsWithJSONName() {
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 201, body: "{}")).createGroupRequest(name: "Work")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5555/groups")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+        XCTAssertEqual(String(data: request.httpBody!, encoding: .utf8), #"{"name":"Work"}"#)
+    }
+
+    func testAC96CreateGroupDecodes201Group() async throws {
+        let stub = StubTransport(status: 201, body: #"{"id":1,"name":"Groceries"}"#)
+        let group = try await APIClient(baseURL: base, transport: stub).createGroup(name: "Groceries")
+        XCTAssertEqual(group, TodoGroup(id: 1, name: "Groceries"))
+        XCTAssertEqual(stub.requests.count, 1)
+    }
+
+    func testAC97CreateGroupMaps400And409ToRejectedWithAPIMessage() async {
+        for (status, message) in [(409, "group already exists"), (400, "group name must be 1-50 characters")] {
+            let stub = StubTransport(status: status, body: #"{"error":"\#(message)"}"#)
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).createGroup(name: "Groceries")
+                XCTFail("expected throw for \(status)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .rejected(message), "\(status)")
+            }
+        }
+    }
+
+    func testAC98CreateGroupMapsOtherFailuresToServerUnreachable() async {
+        var transports: [(String, StubTransport)] = []
+        for code in [URLError.Code.cannotConnectToHost, .timedOut] {
+            transports.append(("\(code)", StubTransport(error: URLError(code))))
+        }
+        var cases: [(Int, String)] = [
+            (500, "{}"), (404, #"{"error":"not found"}"#), (200, #"{"id":1,"name":"Groceries"}"#), (201, "not json"),
+        ]
+        for status in [400, 409] {
+            for body in ["not json", "{}", #"{"error":42}"#] { cases.append((status, body)) }
+        }
+        for (status, body) in cases {
+            transports.append(("\(status) \(body)", StubTransport(status: status, body: body)))
+        }
+        for (label, stub) in transports {
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).createGroup(name: "Groceries")
+                XCTFail("expected throw for \(label)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, label)
+            }
+        }
+    }
+
+    func testAC99CreateTodoBodyCarriesGroupIdOnlyWhenGiven() throws {
+        let client = APIClient(baseURL: base, transport: StubTransport(status: 201, body: "{}"))
+        let grouped = client.createTodoRequest(title: "Buy milk", groupId: 1)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: grouped.httpBody!) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["title", "groupId"])
+        XCTAssertEqual(object["title"] as? String, "Buy milk")
+        XCTAssertEqual(object["groupId"] as? Int, 1)
+
+        let ungrouped = client.createTodoRequest(title: "Buy milk")
+        XCTAssertEqual(String(data: ungrouped.httpBody!, encoding: .utf8), #"{"title":"Buy milk"}"#)
+    }
+
+    func testAC100CreateTodoMapsGroupNotFoundToRejected() async {
+        let cases: [(Int, String, APIError)] = [
+            (400, #"{"error":"group not found"}"#, .rejected("group not found")),
+            (409, #"{"error":"group already exists"}"#, .serverUnreachable),
+        ]
+        for (status, body, expected) in cases {
+            let stub = StubTransport(status: status, body: body)
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).createTodo(title: "Buy milk", groupId: 1)
+                XCTFail("expected throw for \(status)")
+            } catch {
+                XCTAssertEqual(error as? APIError, expected, "\(status)")
+            }
+            XCTAssertEqual(stub.requests.first?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["groupId"] as? Int, 1)
+        }
+    }
+
     private func assertServerUnreachable(_ client: APIClient, _ label: String, file: StaticString = #filePath, line: UInt = #line) async {
         do {
             _ = try await client.fetchTodos()
