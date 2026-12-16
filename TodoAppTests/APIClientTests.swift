@@ -53,6 +53,48 @@ final class APIClientTests: XCTestCase {
         await assertServerUnreachable(APIClient(baseURL: base, transport: stub), "non-HTTP")
     }
 
+    func testAC94GroupsRequestIsGETGroupsOnBaseURL() {
+        let request = APIClient(baseURL: base, transport: StubTransport(status: 200, body: "[]")).listGroupsRequest()
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.absoluteString, "http://127.0.0.1:5555/groups")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+    }
+
+    func testAC94FetchGroupsDecodesGroupsInAPIOrder() async throws {
+        let stub = StubTransport(status: 200, body: "[]", groupsBody: #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"}]"#)
+        let client = APIClient(baseURL: base, transport: stub)
+        let groups = try await client.fetchGroups()
+        XCTAssertEqual(groups, [TodoGroup(id: 1, name: "Groceries"), TodoGroup(id: 2, name: "Work")])
+
+        let none = try await APIClient(baseURL: base, transport: StubTransport(status: 200, body: "[]")).fetchGroups()
+        XCTAssertEqual(none, [])
+    }
+
+    func testAC94TaskGroupIdDecodesNumberNullAndMissing() async throws {
+        let body = #"[{"id":1,"title":"A","done":false,"groupId":1},{"id":2,"title":"B","done":false,"groupId":null},{"id":3,"title":"C","done":false}]"#
+        let todos = try await APIClient(baseURL: base, transport: StubTransport(status: 200, body: body)).fetchTodos()
+        XCTAssertEqual(todos.map(\.groupId), [1, nil, nil])
+    }
+
+    func testAC95FetchGroupsMapsFailuresToServerUnreachable() async {
+        var transports: [(String, StubTransport)] = []
+        for code in [URLError.Code.cannotConnectToHost, .timedOut] {
+            transports.append(("\(code)", StubTransport(error: URLError(code))))
+        }
+        let cases: [(Int, String)] = [(500, "{}"), (404, #"{"error":"not found"}"#), (200, "not json"), (200, #"{"id":1}"#)]
+        for (status, body) in cases {
+            transports.append(("\(status) \(body)", StubTransport(status: 200, body: "[]", groupsStatus: status, groupsBody: body)))
+        }
+        for (label, stub) in transports {
+            do {
+                _ = try await APIClient(baseURL: base, transport: stub).fetchGroups()
+                XCTFail("expected throw for \(label)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, label)
+            }
+        }
+    }
+
     func testAC25CreateRequestIsPOSTTodosWithJSONTitle() {
         let request = APIClient(baseURL: base, transport: StubTransport(status: 201, body: "{}")).createTodoRequest(title: "Buy milk")
         XCTAssertEqual(request.httpMethod, "POST")

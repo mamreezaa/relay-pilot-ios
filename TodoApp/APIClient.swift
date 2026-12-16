@@ -32,12 +32,27 @@ struct APIClient: Sendable {
     }
 
     func fetchTodos() async throws -> [Todo] {
+        try await fetchList(listTodosRequest())
+    }
+
+    func listGroupsRequest() -> URLRequest {
+        var request = URLRequest(url: baseURL.appending(path: "groups"))
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func fetchGroups() async throws -> [TodoGroup] {
+        try await fetchList(listGroupsRequest())
+    }
+
+    private func fetchList<Element: Decodable>(_ request: URLRequest) async throws -> [Element] {
         do {
-            let (data, response) = try await transport.data(for: listTodosRequest())
+            let (data, response) = try await transport.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw APIError.serverUnreachable
             }
-            return try JSONDecoder().decode([Todo].self, from: data)
+            return try JSONDecoder().decode([Element].self, from: data)
         } catch {
             throw APIError.serverUnreachable
         }

@@ -34,7 +34,7 @@ struct TodoListView: View {
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("search-field")
                     .padding(.horizontal)
-                switch model.listContent {
+                switch model.groupedContent {
                 case .empty:
                     Text(Copy.emptyState)
                         .accessibilityIdentifier("empty-state")
@@ -43,10 +43,22 @@ struct TodoListView: View {
                     Text(Copy.noMatch)
                         .accessibilityIdentifier("no-match")
                         .frame(maxHeight: .infinity)
-                case .todos(let shown):
-                    List(shown) { todo in
-                        TodoRow(todo: todo) {
-                            Task { await model.complete(todo.id) }
+                case .grouped(let ungrouped, let sections):
+                    List {
+                        ForEach(ungrouped) { row($0) }
+                        ForEach(sections) { section in
+                            Section {
+                                if section.todos.isEmpty {
+                                    Text(Copy.emptyGroup)
+                                        .accessibilityIdentifier("group-empty-\(section.group.id)")
+                                }
+                                ForEach(section.todos) { row($0) }
+                            } header: {
+                                Text(section.group.name)
+                                    .textCase(nil)
+                                    .accessibilityAddTraits(.isHeader)
+                                    .accessibilityIdentifier("group-heading-\(section.group.id)")
+                            }
                         }
                     }
                     .accessibilityIdentifier("todo-list")
@@ -54,6 +66,12 @@ struct TodoListView: View {
                     EmptyView()
                 }
             }
+        }
+    }
+
+    private func row(_ todo: Todo) -> some View {
+        TodoRow(todo: todo) {
+            Task { await model.complete(todo.id) }
         }
     }
 }

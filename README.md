@@ -1,6 +1,6 @@
 # relay-pilot-ios
 
-A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The app fetches `GET /todos` on launch and shows the tasks (open and done), an empty state, or "Can't reach the server". You can add a task with the text field and Add button, filter the list with the search field below it (case-insensitive, in memory only), and tap an open row to complete it (a repeat tap while a request is in flight is ignored). If the launch fetch, Add or Complete fails, "Can't reach the server" replaces the screen until the next launch. The issue and the spec wiki live on `mamreezaa/relay-pilot`.
+A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The app fetches `GET /todos` and `GET /groups` at launch and shows the tasks (open and done): ungrouped tasks first, then each group as a heading with its tasks under it (a group without tasks says "No tasks in this group."), an empty state when there are no tasks and no groups, or "Can't reach the server" when either fetch fails. You can add a task with the text field and Add button, filter the list with the search field below it (case-insensitive, in memory only), and tap an open row to complete it (a repeat tap while a request is in flight is ignored). If a launch fetch, Add or Complete fails, "Can't reach the server" replaces the screen until the next launch. The issue and the spec wiki live on `mamreezaa/relay-pilot`.
 
 ## Prerequisites
 
@@ -57,4 +57,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37 and the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, and the group ACs AC70, AC71, AC73 to AC78, AC94 and AC95 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

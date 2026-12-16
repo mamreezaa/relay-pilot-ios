@@ -1,26 +1,31 @@
 import XCTest
 @testable import TodoApp
 
-/// Answers GET immediately; holds every POST until `release` is called.
+/// Answers GET immediately (`GET /groups` with `[]`); holds every POST, and every GET whose path is in
+/// `heldGETPaths`, until `release` is called. `onPostArrived` fires for each held request.
 final class GatedTransport: HTTPTransport, @unchecked Sendable {
     private typealias Continuation = CheckedContinuation<(Data, URLResponse), Error>
     private let lock = NSLock()
     private var pending: [(request: URLRequest, continuation: Continuation)] = []
     private let listBody: String
+    private let heldGETPaths: Set<String>
     private let onPostArrived: @Sendable () -> Void
     private var recorded: [URLRequest] = []
 
     var requests: [URLRequest] { lock.withLock { recorded } }
 
-    init(listBody: String, onPostArrived: @escaping @Sendable () -> Void) {
+    init(listBody: String, heldGETPaths: Set<String> = [], onPostArrived: @escaping @Sendable () -> Void) {
         self.listBody = listBody
+        self.heldGETPaths = heldGETPaths
         self.onPostArrived = onPostArrived
     }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         lock.withLock { recorded.append(request) }
-        if request.httpMethod != "POST" {
-            return (Data(listBody.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        let held = request.httpMethod == "POST" || heldGETPaths.contains(request.url?.path ?? "")
+        if !held {
+            let body = request.url?.path == "/groups" ? "[]" : listBody
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
         }
         return try await withCheckedThrowingContinuation { continuation in
             lock.withLock { pending.append((request, continuation)) }
@@ -28,12 +33,12 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
         }
     }
 
-    /// Resumes the oldest pending POST.
+    /// Resumes the oldest held request.
     func release(status: Int, body: String) {
         release(where: { _ in true }, status: status, body: body)
     }
 
-    /// Resumes the oldest pending POST whose URL path equals `path`.
+    /// Resumes the oldest held request whose URL path equals `path`.
     func release(path: String, status: Int, body: String) {
         release(where: { $0.url?.path == path }, status: status, body: body)
     }
