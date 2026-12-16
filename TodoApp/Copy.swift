@@ -10,4 +10,8 @@ enum Copy {
     static let emptyGroup = "No tasks in this group."
     static let groupNameLength = "Group name must be 1-50 characters"
     static let groupNameTaken = "A group with this name already exists"
+    static let newGroupPlaceholder = "New group"
+    static let createGroupButton = "Create group"
+    static let noGroup = "No group"
+    static let groupPicker = "Group"
 }

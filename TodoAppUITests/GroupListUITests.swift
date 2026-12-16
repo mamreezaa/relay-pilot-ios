@@ -43,7 +43,7 @@ final class GroupListUITests: XCTestCase {
         let order = [title(app, 2), heading(app, 1), title(app, 1), heading(app, 2)].map(\.frame.minY)
         XCTAssertEqual(order, order.sorted(), "wrong order")
         XCTAssertEqual(Set(order).count, 4)
-        XCTAssertEqual(app.buttons.count, 1)
+        XCTAssertEqual(app.buttons.count, 3)
         keepScreenshot(app, named: "AC70 ungrouped first then groups")
     }
 

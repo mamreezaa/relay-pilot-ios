@@ -278,6 +278,7 @@ final class StubServer: @unchecked Sendable {
         case 204: "No Content"
         case 400: "Bad Request"
         case 404: "Not Found"
+        case 409: "Conflict"
         case 500: "Internal Server Error"
         case 503: "Service Unavailable"
         default: "Status \(status)"
