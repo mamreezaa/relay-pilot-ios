@@ -21,7 +21,7 @@ final class ScopeUITests: XCTestCase {
         let title1 = element(app, "todo-title-1")
         XCTAssertTrue(title1.waitForExistence(timeout: 10), "list did not load")
 
-        XCTAssertEqual(app.buttons.count, 1)
+        XCTAssertEqual(app.buttons.count, 3)
         XCTAssertTrue(element(app, "add-button").exists)
         assertNoBannedLabels(app)
 
@@ -29,7 +29,7 @@ final class ScopeUITests: XCTestCase {
         title1.swipeRight()
         pause(seconds: 1)
 
-        XCTAssertEqual(app.buttons.count, 1, "swiping must not reveal buttons")
+        XCTAssertEqual(app.buttons.count, 3, "swiping must not reveal buttons")
         assertNoBannedLabels(app)
         XCTAssertTrue(server.recordedRequests.filter { $0.method == "POST" }.isEmpty,
                       "swiping must not send a POST")

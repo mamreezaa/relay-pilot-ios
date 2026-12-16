@@ -1,6 +1,12 @@
 # relay-pilot-ios
 
-A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The app fetches `GET /todos` and `GET /groups` at launch and shows the tasks (open and done): ungrouped tasks first, then each group as a heading with its tasks under it (a group without tasks says "No tasks in this group."), an empty state when there are no tasks and no groups, or "Can't reach the server" when either fetch fails. You can add a task with the text field and Add button, filter the list with the search field below it (case-insensitive, in memory only), and tap an open row to complete it (a repeat tap while a request is in flight is ignored). If a launch fetch, Add or Complete fails, "Can't reach the server" replaces the screen until the next launch. The issue and the spec wiki live on `mamreezaa/relay-pilot`.
+A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The app fetches `GET /todos` and `GET /groups` at launch and shows the tasks (open and done): ungrouped tasks first, then each group as a heading with its tasks under it (a group without tasks says "No tasks in this group."), an empty state when there are no tasks and no groups, or "Can't reach the server" when either fetch fails. You can add a task with the text field and Add button, and tap an open row to complete it (a repeat tap while a request is in flight is ignored). The Group picker next to the task field chooses the group for new tasks. It lists "No group" first, then every group, oldest first. It starts on "No group" and keeps your choice until the next launch.
+
+The New group row is below the add-task row. Type a name and tap Create group: the new group appears below the others once the server has saved it. The app trims the name and checks it before sending anything. An empty name does nothing. A name over 50 characters shows "Group name must be 1-50 characters". A name already in use (ignoring case) shows "A group with this name already exists". If the server rejects a task or a group name, its own message shows under that field. In all these error cases your text stays.
+
+The search field is below the New group row, directly above the list. It filters the list by task title (case-insensitive, in memory only). If a launch fetch fails, or Add, Create group or Complete fails for any reason other than such a rejection, "Can't reach the server" replaces the screen until the next launch.
+
+The issue and the spec wiki live on `mamreezaa/relay-pilot`.
 
 ## Prerequisites
 
@@ -35,9 +41,11 @@ The build agent cannot run the iOS Simulator (sandbox), so CI runs only the unit
 6. prints `xcodebuild -showdestinations` for diagnosis;
 7. runs `xcodebuild test ... -destination 'platform=iOS Simulator,id=<udid>' -only-testing:TodoAppTests`.
 
-### Merge order (AC2)
+### Merge order (AC2, AC104)
 
-AC2 says the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 2 when a file can't be read or isn't JSON, and 1 for any other problem (wrong order, an unmerged backend PR, bad PR data):
+AC2 (to-do list, #8) and AC104 (groups, #13) say the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 2 when a file can't be read or isn't JSON, and 1 for any other problem (wrong order, an unmerged backend PR, bad PR data). Its output always says `AC2`, also for AC104.
+
+For AC2:
 
 ```sh
 gh pr list --repo mamreezaa/relay-pilot-backend --head feature/8-todo-api-and-ios-app --state all --json number,state,mergedAt > backend.json
@@ -45,7 +53,15 @@ gh pr list --repo mamreezaa/relay-pilot-ios --head feature/8-todo-api-and-ios-ap
 python3 ci/check_merge_order.py backend.json ios.json
 ```
 
-The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_` tests), which `ci/test.sh` runs.
+For AC104:
+
+```sh
+gh pr list --repo mamreezaa/relay-pilot-backend --head feature/13-todo-groups --state all --json number,state,mergedAt > backend.json
+gh pr list --repo mamreezaa/relay-pilot-ios --head feature/13-todo-groups --state all --json number,state,mergedAt > ios.json
+python3 ci/check_merge_order.py backend.json ios.json
+```
+
+The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_` and `test_AC104_` tests), which `ci/test.sh` runs.
 
 ### UI tests (on a Mac)
 
@@ -57,4 +73,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, and the group ACs AC70, AC71, AC73 to AC78, AC94 and AC95 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, and the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

@@ -17,6 +17,8 @@ struct TodoListView: View {
                     TextField(Copy.newTaskPlaceholder, text: $model.draft)
                         .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("new-task-field")
+                    GroupPicker(groups: model.groups, selection: $model.selectedGroupID)
+                        .accessibilityIdentifier("group-picker")
                     Button(Copy.addButton) {
                         Task { await model.add() }
                     }
@@ -27,6 +29,22 @@ struct TodoListView: View {
                     Text(addError)
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("add-error")
+                }
+                HStack {
+                    TextField(Copy.newGroupPlaceholder, text: $model.newGroupName)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("new-group-field")
+                    Button(Copy.createGroupButton) {
+                        Task { await model.createGroup() }
+                    }
+                    .accessibilityIdentifier("create-group-button")
+                }
+                .padding(.horizontal)
+                if let groupError = model.groupError {
+                    Text(groupError)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("group-error")
                 }
                 TextField(Copy.searchPlaceholder, text: $model.searchText)
                     .textFieldStyle(.roundedBorder)
