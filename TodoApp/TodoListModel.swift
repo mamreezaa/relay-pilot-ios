@@ -20,6 +20,13 @@ final class TodoListModel {
     var searchText: String = ""
     private(set) var addError: String? = nil
     private(set) var isAdding = false
+    var newGroupName: String = "" {
+        didSet { if newGroupName != oldValue { groupError = nil } }
+    }
+    private(set) var groupError: String? = nil
+    private(set) var isCreatingGroup = false
+    /// The group new tasks go into; nil is 'No group'. In-memory only.
+    var selectedGroupID: Int? = nil
     private(set) var completingIDs: Set<Int> = []
     private let client: APIClient
     private var hasLoaded = false
@@ -77,13 +84,44 @@ final class TodoListModel {
         isAdding = true
         defer { isAdding = false }
         do {
-            let created = try await client.createTodo(title: title)
+            let created = try await client.createTodo(title: title, groupId: selectedGroupID)
             guard case .loaded(let current) = state else { return }
             state = .loaded(current + [created])
             draft = ""
             addError = nil
         } catch APIError.rejected(let message) {
             addError = message
+        } catch {
+            state = .serverDown
+        }
+    }
+
+    func createGroup() async {
+        guard case .loaded = state else { return }
+        guard !isCreatingGroup else { return }
+        let name: String
+        switch GroupName.check(newGroupName, existing: groups) {
+        case .empty:
+            return
+        case .tooLong:
+            groupError = Copy.groupNameLength
+            return
+        case .duplicate:
+            groupError = Copy.groupNameTaken
+            return
+        case .valid(let trimmed):
+            name = trimmed
+        }
+        isCreatingGroup = true
+        defer { isCreatingGroup = false }
+        do {
+            let created = try await client.createGroup(name: name)
+            guard case .loaded = state else { return }
+            groups.append(created)
+            newGroupName = ""
+            groupError = nil
+        } catch APIError.rejected(let message) {
+            groupError = message
         } catch {
             state = .serverDown
         }
