@@ -7,10 +7,6 @@ final class GroupListUITests: XCTestCase {
     private static let milkAndBoss =
         #"[{"id":1,"title":"Buy milk","done":false,"groupId":1},{"id":2,"title":"Email boss","done":false,"groupId":2}]"#
 
-    private func heading(_ app: XCUIApplication, _ groupId: Int) -> XCUIElement {
-        element(app, "group-heading-\(groupId)").firstMatch
-    }
-
     private func title(_ app: XCUIApplication, _ todoId: Int) -> XCUIElement {
         element(app, "todo-title-\(todoId)").firstMatch
     }

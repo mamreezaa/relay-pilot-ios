@@ -50,6 +50,20 @@ extension XCTestCase {
             .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-'"))
     }
 
+    /// The heading of the group with this ID.
+    @MainActor
+    func heading(_ app: XCUIApplication, _ groupId: Int) -> XCUIElement {
+        element(app, "group-heading-\(groupId)").firstMatch
+    }
+
+    /// The bodies of the POST requests to `path`, oldest first.
+    @MainActor
+    func postBodies(_ server: StubServer, _ path: String) -> [String] {
+        server.recordedRequests
+            .filter { $0.method == "POST" && $0.path == path }
+            .map { String(decoding: $0.body, as: UTF8.self) }
+    }
+
     /// Taps `field` and deletes its current text.
     @MainActor
     func clearText(_ field: XCUIElement) {

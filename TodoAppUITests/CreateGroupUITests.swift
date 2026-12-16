@@ -14,13 +14,13 @@ final class CreateGroupUITests: XCTestCase {
         server.stub("POST", "/groups", .init(status: 201, body: Self.workCreated))
 
         typeName(app, "  Work  ")
-        XCTAssertEqual(fieldText(app), "  Work  ")
+        XCTAssertEqual(fieldText(app), "  Work  ", "keyboard changed the typed text")
         tapCreate(app)
 
         XCTAssertTrue(heading(app, 2).waitForExistence(timeout: 10), "new group did not appear")
         XCTAssertEqual(headingLabels(app), ["Groceries", "Work"])
         XCTAssertEqual(fieldText(app), "New group", "field was not cleared")
-        XCTAssertEqual(postBodies(server), [#"{"name":"Work"}"#])
+        XCTAssertEqual(postBodies(server, "/groups"), [#"{"name":"Work"}"#])
         keepScreenshot(app, named: "AC62 Work below Groceries")
     }
 
@@ -43,7 +43,7 @@ final class CreateGroupUITests: XCTestCase {
         tapCreate(app)
         XCTAssertTrue(heading(app, 1).waitForExistence(timeout: 10), "50 emoji were not accepted")
         XCTAssertEqual(headingLabels(app), [fifty])
-        XCTAssertEqual(postBodies(server), [#"{"name":"\#(fifty)"}"#])
+        XCTAssertEqual(postBodies(server, "/groups"), [#"{"name":"\#(fifty)"}"#])
         keepScreenshot(app, named: "AC63 50 emoji accepted")
     }
 
@@ -64,7 +64,7 @@ final class CreateGroupUITests: XCTestCase {
         element(app, "new-group-field").typeText("Work")
         tapCreate(app)
         XCTAssertTrue(heading(app, 2).waitForExistence(timeout: 10), "Create group does not work at all")
-        XCTAssertEqual(postBodies(server), [#"{"name":"Work"}"#])
+        XCTAssertEqual(postBodies(server, "/groups"), [#"{"name":"Work"}"#])
         keepScreenshot(app, named: "AC64 a real name is created")
     }
 
@@ -93,7 +93,7 @@ final class CreateGroupUITests: XCTestCase {
 
         typeName(app, " groceries ")
         // Not capitalised by the keyboard, or this would not prove that case is ignored.
-        XCTAssertEqual(fieldText(app), " groceries ")
+        XCTAssertEqual(fieldText(app), " groceries ", "keyboard changed the typed text")
         tapCreate(app)
         assertErrorUnderField(app, Self.duplicateError)
         XCTAssertEqual(fieldText(app), " groceries ", "typed text must be kept")
@@ -104,11 +104,11 @@ final class CreateGroupUITests: XCTestCase {
 
         app = launchLoaded(server, url, groups: #"[{"id":1,"name":"Cafe"}]"#)
         typeName(app, "Café")
-        XCTAssertEqual(fieldText(app), "Café")
+        XCTAssertEqual(fieldText(app), "Café", "keyboard changed the typed text")
         tapCreate(app)
         XCTAssertTrue(heading(app, 2).waitForExistence(timeout: 10), "Café was not created")
         XCTAssertEqual(headingLabels(app), ["Cafe", "Café"])
-        XCTAssertEqual(postBodies(server), [#"{"name":"Café"}"#])
+        XCTAssertEqual(postBodies(server, "/groups"), [#"{"name":"Café"}"#])
         keepScreenshot(app, named: "AC66 Café next to Cafe")
     }
 
@@ -177,7 +177,7 @@ final class CreateGroupUITests: XCTestCase {
         // Long enough for the answer to a second POST sent by a later tap.
         pause(seconds: 5)
         XCTAssertEqual(headingLabels(app), ["Groceries"])
-        XCTAssertEqual(postBodies(server), [#"{"name":"Groceries"}"#])
+        XCTAssertEqual(postBodies(server, "/groups"), [#"{"name":"Groceries"}"#])
         keepScreenshot(app, named: "AC96 one group")
     }
 
@@ -259,10 +259,6 @@ final class CreateGroupUITests: XCTestCase {
         element(app, "new-group-field").value as? String
     }
 
-    private func heading(_ app: XCUIApplication, _ groupId: Int) -> XCUIElement {
-        app.staticTexts["group-heading-\(groupId)"].firstMatch
-    }
-
     /// The label of every group heading, top to bottom.
     private func headingLabels(_ app: XCUIApplication) -> [String] {
         app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'group-heading-'"))
@@ -284,11 +280,5 @@ final class CreateGroupUITests: XCTestCase {
         XCTAssertEqual(headingLabels(app), [])
         XCTAssertFalse(element(app, "group-error").exists, "no message expected")
         XCTAssertEqual(server.requestCount("POST", "/groups"), 0, "nothing should be sent")
-    }
-
-    private func postBodies(_ server: StubServer) -> [String] {
-        server.recordedRequests
-            .filter { $0.method == "POST" && $0.path == "/groups" }
-            .map { String(decoding: $0.body, as: UTF8.self) }
     }
 }
