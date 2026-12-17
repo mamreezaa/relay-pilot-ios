@@ -137,13 +137,23 @@ final class TestConventionTests: XCTestCase {
     }
 
     func testAC106EveryGroupACHasANamedTest() throws {
-        try assertNamedTests(forACs: Array(62...71) + Array(73...79) + Array(94...100) + [102, 108])
+        let files = try swiftFiles(in: "TodoAppTests") + swiftFiles(in: "TodoAppUITests")
+        let texts = try files.filter { $0.lastPathComponent != "TestConventionTests.swift" }.map(read)
+        for n in Array(62...71) + Array(73...79) + Array(94...100) + [102, 108] {
+            XCTAssertTrue(texts.contains { Self.declaresTest(forAC: n, in: $0) }, "no test named testAC\(n)")
+        }
     }
 
     func testAC106GroupUITestsUseNewACNumbersAndKeepScreenshots() throws {
-        try assertUITestConvention(
-            in: ["GroupLaunchUITests", "GroupListUITests", "GroupControlsUITests", "CreateGroupUITests", "AddToGroupUITests"],
-            firstAC: 62)
+        for name in ["GroupLaunchUITests", "GroupListUITests", "GroupControlsUITests", "CreateGroupUITests", "AddToGroupUITests"] {
+            let text = try read(RepoRoot.url.appending(path: "TodoAppUITests/\(name).swift"))
+            let problems = Self.uiTestProblems(in: text, file: name)
+            XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
+            for test in Self.testNames(in: text) {
+                let number = test.prefixMatch(of: /testAC(\d+)/).flatMap { Int($0.1) } ?? 0
+                XCTAssertGreaterThanOrEqual(number, 62, "\(name): \(test) must be named testAC<n> with n of 62 or more")
+            }
+        }
     }
 
     func testAC106CIRunsUnitTestsForNameRulesGroupingAndSearch() throws {
@@ -159,7 +169,7 @@ final class TestConventionTests: XCTestCase {
     }
 
     func testAC107ChangedSignedOffTestsKeepTheirNames() throws {
-        try assertDeclared([
+        let changed = [
             "TodoAppUITests/ScopeUITests.swift": ["testAC37NoOutOfScopeControlsAndSwipeRevealsNothing"],
             "TodoAppUITests/SearchUITests.swift": [
                 "testAC41SearchFieldSitsBetweenAddRowAndListAndAddsNoButton",
@@ -173,7 +183,13 @@ final class TestConventionTests: XCTestCase {
                 "testAC30CompleteWhenNotLoadedSendsNothing",
                 "testAC57ChangingSearchTextSendsNoRequest",
             ],
-        ])
+        ]
+        for (path, names) in changed {
+            let declared = Self.testNames(in: try read(RepoRoot.url.appending(path: path)))
+            for name in names {
+                XCTAssertTrue(declared.contains(name), "\(path) no longer declares \(name)")
+            }
+        }
         let flow = try read(RepoRoot.url.appending(path: "TodoAppUITests/SearchFlowUITests.swift"))
         let body = try XCTUnwrap(Self.testBody("testAC57SearchingSendsNoRequest", in: flow))
         for path in ["/groups", "/todos"] {
@@ -218,6 +234,22 @@ final class TestConventionTests: XCTestCase {
             "TodoAppUITests/GroupControlsUITests.swift": ["testAC108NoOutOfScopeGroupControls"],
             "TodoAppUITests/CompleteTaskUITests.swift": ["testAC29TappingOpenRowCompletesItInPlace"],
         ])
+    }
+
+    /// The signed-off tests keep their own checks: shared helpers must not replace them.
+    func testAC165SignedOffConventionTestsKeepTheirOwnChecks() throws {
+        let text = try read(RepoRoot.url.appending(path: "TodoAppTests/TestConventionTests.swift"))
+        for name in [
+            "testAC106EveryGroupACHasANamedTest",
+            "testAC106GroupUITestsUseNewACNumbersAndKeepScreenshots",
+            "testAC107ChangedSignedOffTestsKeepTheirNames",
+        ] {
+            let body = try XCTUnwrap(Self.testBody(name, in: text), "\(name) is not declared")
+            XCTAssertTrue(body.contains("XCTAssert"), "\(name) has no assertion of its own")
+            for helper in ["assertNamedTests(", "assertUITestConvention(", "assertDeclared("] {
+                XCTAssertFalse(body.contains(helper), "\(name) must not call the shared helper \(helper)")
+            }
+        }
     }
 
     func testAC36ReadmeDocumentsUITestCommand() throws {
