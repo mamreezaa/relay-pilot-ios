@@ -59,24 +59,47 @@ struct APIClient: Sendable {
     }
 
     func createTodoRequest(title: String, groupId: Int? = nil) -> URLRequest {
-        createRequest(path: "todos", body: CreateTodoBody(title: title, groupId: groupId))
+        jsonRequest(method: "POST", path: "todos", body: CreateTodoBody(title: title, groupId: groupId))
     }
 
     func createTodo(title: String, groupId: Int? = nil) async throws -> Todo {
-        try await create(createTodoRequest(title: title, groupId: groupId), rejectedStatuses: [400])
+        try await sendForItem(createTodoRequest(title: title, groupId: groupId), successStatus: 201, rejectedStatuses: [400])
     }
 
     func createGroupRequest(name: String) -> URLRequest {
-        createRequest(path: "groups", body: CreateGroupBody(name: name))
+        jsonRequest(method: "POST", path: "groups", body: GroupNameBody(name: name))
     }
 
     func createGroup(name: String) async throws -> TodoGroup {
-        try await create(createGroupRequest(name: name), rejectedStatuses: [400, 409])
+        try await sendForItem(createGroupRequest(name: name), successStatus: 201, rejectedStatuses: [400, 409])
     }
 
-    private func createRequest(path: String, body: some Encodable) -> URLRequest {
+    func editTodoRequest(id: Int, title: String) -> URLRequest {
+        jsonRequest(method: "PATCH", path: "todos/\(id)", body: EditTodoBody(title: title))
+    }
+
+    func editTodo(id: Int, title: String) async throws -> Todo {
+        try await edit(editTodoRequest(id: id, title: title), id: id)
+    }
+
+    func renameGroupRequest(id: Int, name: String) -> URLRequest {
+        jsonRequest(method: "PATCH", path: "groups/\(id)", body: GroupNameBody(name: name))
+    }
+
+    func renameGroup(id: Int, name: String) async throws -> TodoGroup {
+        try await edit(renameGroupRequest(id: id, name: name), id: id)
+    }
+
+    /// A `200` for another item than `id` is unreachable.
+    private func edit<Item: Decodable & Identifiable>(_ request: URLRequest, id: Item.ID) async throws -> Item {
+        let item: Item = try await sendForItem(request, successStatus: 200, rejectedStatuses: [400, 409])
+        guard item.id == id else { throw APIError.serverUnreachable }
+        return item
+    }
+
+    private func jsonRequest(method: String, path: String, body: some Encodable) -> URLRequest {
         var request = URLRequest(url: baseURL.appending(path: path))
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let encoder = JSONEncoder()
@@ -85,11 +108,13 @@ struct APIClient: Sendable {
         return request
     }
 
-    /// `201` decodes the created item, `rejectedStatuses` carry the API's message, anything else is unreachable.
-    private func create<Created: Decodable>(_ request: URLRequest, rejectedStatuses: Set<Int>) async throws -> Created {
+    /// `successStatus` decodes the item, `rejectedStatuses` carry the API's message, anything else is unreachable.
+    private func sendForItem<Item: Decodable>(
+        _ request: URLRequest, successStatus: Int, rejectedStatuses: Set<Int>
+    ) async throws -> Item {
         let (data, status) = try await send(request)
-        if status == 201, let created = try? JSONDecoder().decode(Created.self, from: data) {
-            return created
+        if status == successStatus, let item = try? JSONDecoder().decode(Item.self, from: data) {
+            return item
         }
         if rejectedStatuses.contains(status), let body = try? JSONDecoder().decode(ErrorBody.self, from: data) {
             throw APIError.rejected(body.error)
@@ -131,7 +156,11 @@ private struct CreateTodoBody: Encodable {
     let groupId: Int?
 }
 
-private struct CreateGroupBody: Encodable {
+private struct EditTodoBody: Encodable {
+    let title: String
+}
+
+private struct GroupNameBody: Encodable {
     let name: String
 }
 
