@@ -59,7 +59,9 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(minWidth: 44, minHeight: 44)
+                .font(Theme.Fonts.body.font)
+                .foregroundStyle(Theme.Colors.secondaryText.color)
+                .frame(minWidth: Theme.Sizes.controlHeight, minHeight: Theme.Sizes.controlHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

@@ -98,6 +98,14 @@ enum Theme {
         static let createBorder: CGFloat = 1
         static let editBorder: CGFloat = 2
         static let cardCorner: CGFloat = 12
+        /// Between the edge of a card and its text. Headings line up with it.
+        static let cardPadding: CGFloat = 16
+        /// Between the last button of a row and the edge of the card.
+        static let buttonMargin: CGFloat = 4
+        /// Between a card and the next heading.
+        static let cardGap: CGFloat = 8
+        /// Between the controls and the list.
+        static let listMargin: CGFloat = 16
         static let rowHeight: CGFloat = 48
         static let divider: CGFloat = 1
         static let icon: CGFloat = 22

@@ -40,21 +40,27 @@ struct TodoListView: View {
                 case .grouped(let ungrouped, let sections):
                     ScrollViewReader { list in
                         List {
-                            ForEach(ungrouped) { row($0) }
+                            rows(ungrouped)
                             ForEach(sections) { section in
-                                Section {
-                                    if section.todos.isEmpty {
-                                        Text(Copy.emptyGroup)
-                                            .accessibilityIdentifier("group-empty-\(section.group.id)")
-                                    }
-                                    ForEach(section.todos) { row($0) }
-                                } header: {
-                                    GroupHeading(model: model, group: section.group)
-                                        .id(EditTarget.group(section.group.id))
-                                        .textCase(nil)
+                                // A row, not a section header: a header would stick to the top.
+                                GroupHeading(model: model, group: section.group)
+                                    .padding(.top, isFirst(section, in: sections, after: ungrouped) ? 0 : Theme.Sizes.cardGap)
+                                    .screenRow()
+                                    .id(EditTarget.group(section.group.id))
+                                if section.todos.isEmpty {
+                                    emptyText(section.group)
+                                        .cardRow(isFirst: true, isLast: true)
                                 }
+                                rows(section.todos)
                             }
                         }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .environment(\.defaultMinListRowHeight, 0)
+                        // Not a padding in the rows: a tap beside a card would then complete its task.
+                        .contentMargins(.horizontal, Theme.Sizes.screenMargin, for: .scrollContent)
+                        // With the stack's gap this is 16 above the first card.
+                        .contentMargins(.vertical, Theme.Sizes.listMargin - Theme.Sizes.controlGap, for: .scrollContent)
                         .accessibilityIdentifier("todo-list")
                         // A message makes the edited line taller: keep it in front of the keyboard.
                         .onChange(of: model.edit?.error) {
@@ -149,11 +155,27 @@ struct TodoListView: View {
             .padding(.horizontal, Theme.Sizes.screenMargin)
     }
 
-    private func row(_ todo: Todo) -> some View {
-        // The 44-high controls bring their own space, so a row stays about as high as one without them.
-        TodoRow(model: model, todo: todo)
-            .listRowInsets(.vertical, 4)
-            .id(EditTarget.todo(todo.id))
+    /// The tasks of one card.
+    private func rows(_ todos: [Todo]) -> some View {
+        ForEach(todos) { todo in
+            TodoRow(model: model, todo: todo)
+                .cardRow(isFirst: todo.id == todos.first?.id, isLast: todo.id == todos.last?.id)
+                .id(EditTarget.todo(todo.id))
+        }
+    }
+
+    private func emptyText(_ group: TodoGroup) -> some View {
+        Text(Copy.emptyGroup)
+            .accessibilityIdentifier("group-empty-\(group.id)")
+            .font(Theme.Fonts.note.font)
+            .foregroundStyle(Theme.Colors.secondaryText.color)
+            .padding(.horizontal, Theme.Sizes.cardPadding)
+            .padding(.vertical, 13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func isFirst(_ section: GroupSection, in sections: [GroupSection], after ungrouped: [Todo]) -> Bool {
+        ungrouped.isEmpty && section.id == sections.first?.id
     }
 }
 
@@ -164,9 +186,12 @@ private struct GroupHeading: View {
     var body: some View {
         if model.edit?.target == .group(group.id) {
             EditLine(model: model, target: .group(group.id), label: Copy.groupNameField) {}
+                .padding(.trailing, Theme.Sizes.buttonMargin)
         } else {
             HStack(spacing: 0) {
                 Text(group.name)
+                    .font(Theme.Fonts.heading.font)
+                    .foregroundStyle(Theme.Colors.secondaryText.color)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("group-heading-\(group.id)")
@@ -175,6 +200,8 @@ private struct GroupHeading: View {
                 }
                 .accessibilityIdentifier("rename-group-\(group.id)")
             }
+            .padding(.leading, Theme.Sizes.cardPadding)
+            .padding(.trailing, Theme.Sizes.buttonMargin)
         }
     }
 }
@@ -183,36 +210,58 @@ private struct TodoRow: View {
     let model: TodoListModel
     let todo: Todo
 
+    /// The icon grows with the title.
+    @ScaledMetric(relativeTo: .body) private var iconSize = Theme.Sizes.icon
+
     var body: some View {
         if model.edit?.target == .todo(todo.id) {
             EditLine(model: model, target: .todo(todo.id), label: Copy.taskTitleField) { icon }
-                // Else the line under the row starts at its first text, which is Save.
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                .padding(.vertical, 2)
+                .padding(.leading, Theme.Sizes.cardPadding)
+                .padding(.trailing, Theme.Sizes.buttonMargin)
         } else {
             HStack(spacing: 0) {
-                HStack {
+                HStack(spacing: 12) {
                     icon
                     Text(todo.title)
+                        .font(Theme.Fonts.body.font)
+                        .foregroundStyle(TodoRowStyle.titleColor(done: todo.done).color)
                         .strikethrough(TodoRowStyle.isStruckThrough(done: todo.done))
                         .accessibilityIdentifier("todo-title-\(todo.id)")
                 }
-                .padding(.vertical, 11)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.trailing, 4)
+                .frame(maxWidth: .infinity, minHeight: Theme.Sizes.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    Task { await model.complete(todo.id) }
-                }
+                .onTapGesture(perform: complete)
                 IconButton(symbol: "pencil", label: Copy.editTask(todo.title)) {
                     model.startEdit(.todo(todo.id))
                 }
                 .accessibilityIdentifier("edit-todo-\(todo.id)")
             }
+            .padding(.leading, Theme.Sizes.cardPadding)
+            .padding(.trailing, Theme.Sizes.buttonMargin)
+            // The padding around the pencil completes too. The tap area lies behind the pencil and not around it:
+            // around it, the pencil would also take the taps beside it.
+            .background {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: complete)
+            }
         }
+    }
+
+    private func complete() {
+        Task { await model.complete(todo.id) }
     }
 
     private var icon: some View {
         let symbol = TodoRowStyle.symbolName(done: todo.done)
         return Image(systemName: symbol)
+            .resizable()
+            .scaledToFit()
+            .frame(width: iconSize, height: iconSize)
+            .foregroundStyle(TodoRowStyle.iconColor(done: todo.done).color)
             .accessibilityIdentifier("todo-icon-\(todo.id)")
             .accessibilityValue(symbol)
     }
