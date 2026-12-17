@@ -3,6 +3,8 @@ import SwiftUI
 /// The open edit of a task or a group: field, × and Save on one line, the message under it.
 struct EditLine<Icon: View>: View {
     let model: TodoListModel
+    /// The item this line edits.
+    let target: EditTarget
     /// The field's accessibility name.
     let label: String
     /// Stands before the field; empty for a group.
@@ -14,7 +16,7 @@ struct EditLine<Icon: View>: View {
         VStack(alignment: .leading) {
             HStack {
                 icon
-                EditField(model: model, label: label)
+                EditField(model: model, target: target, label: label)
                     .accessibilityIdentifier("edit-field")
                 IconButton(symbol: "xmark", label: Copy.cancelButton) { model.cancelEdit() }
                     .accessibilityIdentifier("edit-cancel")

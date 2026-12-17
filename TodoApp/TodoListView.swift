@@ -107,7 +107,7 @@ private struct GroupHeading: View {
 
     var body: some View {
         if model.edit?.target == .group(group.id) {
-            EditLine(model: model, label: Copy.groupNameField) {}
+            EditLine(model: model, target: .group(group.id), label: Copy.groupNameField) {}
         } else {
             HStack(spacing: 0) {
                 Text(group.name)
@@ -129,7 +129,7 @@ private struct TodoRow: View {
 
     var body: some View {
         if model.edit?.target == .todo(todo.id) {
-            EditLine(model: model, label: Copy.taskTitleField) { icon }
+            EditLine(model: model, target: .todo(todo.id), label: Copy.taskTitleField) { icon }
                 // Else the line under the row starts at its first text, which is Save.
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         } else {

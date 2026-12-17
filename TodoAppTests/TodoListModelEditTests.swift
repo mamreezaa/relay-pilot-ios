@@ -376,7 +376,7 @@ final class TodoListModelEditTests: XCTestCase {
     /// Composed text reaches the field without `shouldChangeCharactersIn`.
     func testAC142TextComposedDuringASaveDoesNotStayInTheField() async {
         let (m, gate, arrived) = await gated(held: 1)
-        let coordinator = EditField.Coordinator(model: m)
+        let coordinator = EditField.Coordinator(model: m, target: .todo(1))
         let field = UITextField()
         m.startEdit(.todo(1))
         field.text = "Oat milk"

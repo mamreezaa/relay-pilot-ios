@@ -6,10 +6,12 @@ import SwiftUI
 /// and the keyboard, and gives up the focus on Return.
 struct EditField: UIViewRepresentable {
     let model: TodoListModel
+    /// The item this field edits.
+    let target: EditTarget
     let label: String
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(model: model)
+        Coordinator(model: model, target: target)
     }
 
     func makeUIView(context: Context) -> UITextField {
@@ -25,6 +27,7 @@ struct EditField: UIViewRepresentable {
     }
 
     func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.target = target
         field.accessibilityLabel = label
         if field.text != model.editText { field.text = model.editText }
         // The list may reuse the field of the last edit, which then does not enter its window again.
@@ -40,17 +43,22 @@ struct EditField: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
         private let model: TodoListModel
+        /// Follows the field when the list reuses it for another item.
+        var target: EditTarget
 
-        init(model: TodoListModel) {
+        init(model: TodoListModel, target: EditTarget) {
             self.model = model
+            self.target = target
         }
 
         /// Focuses `field` and selects its text, once per opened edit.
         func takeFocus(_ field: UITextField) {
             // Not now: this is called during view updates, when the model must not change.
-            // With two tasks waiting, the first one clears `editWantsFocus` and the second does nothing.
-            Task { [model] in
-                guard model.editWantsFocus, field.window != nil, field.becomeFirstResponder() else { return }
+            // The field of the edit before can still be in its window: only the open edit's field may take the focus.
+            // With two tasks waiting for that field, the first one clears `editWantsFocus` and the second does nothing.
+            Task {
+                guard model.editWantsFocus, model.edit?.target == target,
+                      field.window != nil, field.becomeFirstResponder() else { return }
                 field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
                 model.editDidTakeFocus()
             }

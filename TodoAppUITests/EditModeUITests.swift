@@ -116,6 +116,27 @@ final class EditModeUITests: XCTestCase {
         XCTAssertEqual(patchCount(server), 1)
     }
 
+    func testAC110SwitchingFromAGroupToATaskTakesTheFocus() throws {
+        let (server, url) = try startServer()
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: #"""
+            [{"id":1,"title":"Buy milk","done":false,"groupId":1},
+             {"id":2,"title":"Call mom","done":false,"groupId":null}]
+            """#)
+
+        // One task below the heading that closes, one above it.
+        for (title, place) in [("Buy milk", "in Groceries"), ("Call mom", "in No group")] {
+            _ = openEdit(app, "Rename Groceries")
+            let field = openEdit(app, "Edit \(title)")
+            XCTAssertEqual(field.label, "Task title", place)
+            // No tap and no delete: the field has the focus and its text is selected.
+            app.typeText("Oat milk")
+            XCTAssertEqual(field.value as? String, "Oat milk", place)
+            keepScreenshot(app, named: "AC110 from a group to a task \(place)")
+            element(app, "edit-cancel").tap()
+        }
+        XCTAssertEqual(patchCount(server), 0)
+    }
+
     func testAC110EditingTheLastTaskStaysAboveTheKeyboard() throws {
         let todos = (1...30).map { #"{"id":\#($0),"title":"Task \#($0)","done":false}"# }
         let (server, url) = try startServer()
