@@ -23,6 +23,30 @@ extension XCTestCase {
         add(attachment)
     }
 
+    /// The pixel of the app at `point` (in points) has the sRGB colour `hex`, within 3 per channel.
+    @MainActor
+    func assertColor(_ app: XCUIApplication, at point: CGPoint, is hex: UInt32, _ message: String = "",
+                     file: StaticString = #filePath, line: UInt = #line) {
+        guard let image = app.screenshot().image.cgImage else {
+            return XCTFail("no screenshot", file: file, line: line)
+        }
+        let scale = CGFloat(image.width) / app.frame.width
+        let pixel = CGRect(x: (point.x * scale).rounded(.down), y: (point.y * scale).rounded(.down), width: 1, height: 1)
+        // The screenshot may be in Display P3. Drawing it converts it.
+        guard let cropped = image.cropping(to: pixel),
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else {
+            return XCTFail("no pixel at \(point)", file: file, line: line)
+        }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let actual = (0..<3).map { Int(data.load(fromByteOffset: $0, as: UInt8.self)) }
+        let expected = [16, 8, 0].map { Int((hex >> $0) & 0xFF) }
+        let matches = zip(actual, expected).allSatisfy { abs($0 - $1) <= 3 }
+        XCTAssertTrue(matches, "\(message): \(actual) at \(point) is not \(expected)", file: file, line: line)
+    }
+
     @MainActor
     func startServer() throws -> (StubServer, URL) {
         continueAfterFailure = false

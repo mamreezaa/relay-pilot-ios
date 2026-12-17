@@ -33,14 +33,20 @@ struct ThemeFont {
         return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base, compatibleWith: traits)
     }
 
-    /// SwiftUI has no conversion from a UIKit text style. Only the styles `Theme.Fonts` uses are here.
+    /// SwiftUI has no conversion from a UIKit text style.
     private var swiftUITextStyle: Font.TextStyle {
         switch textStyle {
         case .largeTitle: .largeTitle
-        case .body: .body
+        case .title1: .title
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
         case .subheadline: .subheadline
+        case .callout: .callout
         case .footnote: .footnote
-        default: preconditionFailure("Add \(textStyle.rawValue) to swiftUITextStyle")
+        case .caption1: .caption
+        case .caption2: .caption2
+        default: .body
         }
     }
 }
@@ -79,6 +85,7 @@ enum Theme {
         /// Errors.
         static let message = ThemeFont(name: "Inter-Regular", size: 13, textStyle: .footnote)
 
+        /// The font tests read this list: add every new font to it.
         static let all = [title, body, button, smallButton, picker, heading, note, message]
     }
 

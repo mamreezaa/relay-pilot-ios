@@ -78,6 +78,19 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(Theme.Fonts.message.font, .custom("Inter-Regular", size: 13, relativeTo: .footnote))
     }
 
+    func testAC158EveryTextStyleHasItsSwiftUIStyle() {
+        let styles: [(UIFont.TextStyle, Font.TextStyle)] = [
+            (.largeTitle, .largeTitle), (.title1, .title), (.title2, .title2), (.title3, .title3),
+            (.headline, .headline), (.subheadline, .subheadline), (.body, .body), (.callout, .callout),
+            (.footnote, .footnote), (.caption1, .caption), (.caption2, .caption2),
+            (UIFont.TextStyle(rawValue: "unknown"), .body),
+        ]
+        for (uiKit, swiftUI) in styles {
+            let font = ThemeFont(name: "Inter-Regular", size: 17, textStyle: uiKit).font
+            XCTAssertEqual(font, .custom("Inter-Regular", size: 17, relativeTo: swiftUI), uiKit.rawValue)
+        }
+    }
+
     func testAC159EditValues() {
         XCTAssertEqual(Theme.Sizes.controlHeight, 44)
         XCTAssertEqual(Theme.Sizes.editBorder, 2)

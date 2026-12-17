@@ -12,6 +12,18 @@ struct GroupPicker: UIViewRepresentable {
     func makeUIView(context: Context) -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.titleLineBreakMode = .byTruncatingTail
+        configuration.titleTextAttributesTransformer = .init { attributes in
+            var attributes = attributes
+            attributes.font = Theme.Fonts.picker.uiFont
+            return attributes
+        }
+        configuration.baseForegroundColor = Theme.Colors.accent.uiColor
+        configuration.indicator = .popup
+        configuration.indicatorColorTransformer = .init { _ in Theme.Colors.accent.uiColor }
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+        configuration.background.backgroundColor = Theme.Colors.card.uiColor
+        configuration.background.cornerRadius = Theme.Sizes.controlCorner
+        configuration.cornerStyle = .fixed
         let button = UIButton(configuration: configuration)
         button.showsMenuAsPrimaryAction = true
         button.changesSelectionAsPrimaryAction = true
@@ -27,10 +39,13 @@ struct GroupPicker: UIViewRepresentable {
         button.accessibilityLabel = "\(Copy.groupPicker), \(pickedName)"
     }
 
-    /// As wide as the picked name on one line, or narrower when there is less room.
+    /// As wide as the picked name on one line, up to a fixed width, or narrower when there is less room.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
         let ideal = uiView.intrinsicContentSize
-        return CGSize(width: min(ideal.width, proposal.width ?? ideal.width), height: ideal.height)
+        return CGSize(
+            width: min(ideal.width, Theme.Sizes.pickerMaxWidth, proposal.width ?? .infinity),
+            height: max(Theme.Sizes.controlHeight, ideal.height)
+        )
     }
 
     private func action(_ name: String, id: Int?) -> UIAction {

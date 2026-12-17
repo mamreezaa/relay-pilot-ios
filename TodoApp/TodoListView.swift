@@ -3,62 +3,38 @@ import SwiftUI
 struct TodoListView: View {
     @Bindable var model: TodoListModel
 
+    /// The room for the magnifier in front of the search text. It grows with the text, as the magnifier does.
+    @ScaledMetric(relativeTo: .body) private var searchInset: CGFloat = 36
+
     var body: some View {
+        ZStack {
+            Theme.Colors.screen.color
+                .ignoresSafeArea()
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch model.state {
         case .loading:
             ProgressView()
                 .accessibilityIdentifier("loading")
         case .serverDown:
             Text(Copy.serverDown)
+                .font(Theme.Fonts.body.font)
+                .foregroundStyle(Theme.Colors.text.color)
                 .accessibilityIdentifier("server-down")
         case .loaded:
-            VStack {
-                HStack {
-                    TextField(Copy.newTaskPlaceholder, text: $model.draft)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("new-task-field")
-                    GroupPicker(groups: model.groups, selection: $model.selectedGroupID)
-                        .accessibilityIdentifier("group-picker")
-                    Button(Copy.addButton) {
-                        Task { await model.add() }
-                    }
-                    .accessibilityIdentifier("add-button")
-                }
-                .padding(.horizontal)
-                if let addError = model.addError {
-                    Text(addError)
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("add-error")
-                }
-                HStack {
-                    TextField(Copy.newGroupPlaceholder, text: $model.newGroupName)
-                        .textFieldStyle(.roundedBorder)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("new-group-field")
-                    Button(Copy.createGroupButton) {
-                        Task { await model.createGroup() }
-                    }
-                    .accessibilityIdentifier("create-group-button")
-                }
-                .padding(.horizontal)
-                if let groupError = model.groupError {
-                    Text(groupError)
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("group-error")
-                }
-                TextField(Copy.searchPlaceholder, text: $model.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .accessibilityIdentifier("search-field")
-                    .padding(.horizontal)
+            VStack(spacing: Theme.Sizes.controlGap) {
+                title
+                controls
                 switch model.groupedContent {
                 case .empty:
-                    Text(Copy.emptyState)
+                    note(Copy.emptyState)
                         .accessibilityIdentifier("empty-state")
                         .frame(maxHeight: .infinity)
                 case .noMatch:
-                    Text(Copy.noMatch)
+                    note(Copy.noMatch)
                         .accessibilityIdentifier("no-match")
                         .frame(maxHeight: .infinity)
                 case .grouped(let ungrouped, let sections):
@@ -91,6 +67,84 @@ struct TodoListView: View {
                 }
             }
         }
+    }
+
+    private var title: some View {
+        Text(Copy.appTitle)
+            .font(Theme.Fonts.title.font)
+            .tracking(-0.68)
+            .foregroundStyle(Theme.Colors.text.color)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("app-title")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Sizes.screenMargin)
+            .padding(.bottom, 12 - Theme.Sizes.controlGap) // the stack adds its gap
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: Theme.Sizes.controlGap) {
+            HStack(spacing: Theme.Sizes.controlGap) {
+                BoxTextField(placeholder: Copy.newTaskPlaceholder, text: $model.draft)
+                    .accessibilityIdentifier("new-task-field")
+                GroupPicker(groups: model.groups, selection: $model.selectedGroupID)
+                    .accessibilityIdentifier("group-picker")
+                Button(Copy.addButton) {
+                    Task { await model.add() }
+                }
+                .buttonStyle(FilledButtonStyle())
+                .accessibilityIdentifier("add-button")
+                .layoutPriority(1) // at large text sizes the field gives way, not the label
+            }
+            if let addError = model.addError {
+                message(addError)
+                    .accessibilityIdentifier("add-error")
+            }
+            HStack(spacing: Theme.Sizes.controlGap) {
+                BoxTextField(placeholder: Copy.newGroupPlaceholder, text: $model.newGroupName, autocorrection: .no)
+                    .accessibilityIdentifier("new-group-field")
+                    .frame(minWidth: 100) // stays usable next to the longer label
+                Button(Copy.createGroupButton) {
+                    Task { await model.createGroup() }
+                }
+                .buttonStyle(OutlinedButtonStyle())
+                .accessibilityIdentifier("create-group-button")
+                .layoutPriority(1) // at large text sizes the field gives way, not the label
+            }
+            if let groupError = model.groupError {
+                message(groupError)
+                    .accessibilityIdentifier("group-error")
+            }
+            BoxTextField(placeholder: Copy.searchPlaceholder, text: $model.searchText,
+                         background: Theme.Colors.searchField, leadingInset: searchInset,
+                         autocorrection: .no, capitalization: .none)
+                .accessibilityIdentifier("search-field")
+                .overlay(alignment: .leading) {
+                    Image(systemName: "magnifyingglass")
+                        .font(Theme.Fonts.note.font)
+                        .foregroundStyle(Theme.Colors.searchIcon.color)
+                        .padding(.leading, BoxTextField.textInset)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+        }
+        .padding(.horizontal, Theme.Sizes.screenMargin)
+    }
+
+    /// An error under its row, in line with the text of the field above it.
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Fonts.message.font)
+            .foregroundStyle(Theme.Colors.error.color)
+            .padding(.leading, BoxTextField.textInset)
+    }
+
+    /// The text that stands in for the list.
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Fonts.note.font)
+            .foregroundStyle(Theme.Colors.secondaryText.color)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Sizes.screenMargin)
     }
 
     private func row(_ todo: Todo) -> some View {
