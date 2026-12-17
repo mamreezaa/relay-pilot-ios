@@ -1,0 +1,100 @@
+import SwiftUI
+import UIKit
+
+struct ThemeColor {
+    let hex: UInt32
+
+    var uiColor: UIColor {
+        UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+
+    var color: Color { Color(uiColor: uiColor) }
+}
+
+struct ThemeFont {
+    let name: String
+    let size: CGFloat
+    let textStyle: UIFont.TextStyle
+
+    var font: Font {
+        .custom(name, size: size, relativeTo: swiftUITextStyle)
+    }
+
+    var uiFont: UIFont { uiFont(for: nil) }
+
+    /// The font at the text size of `traits`, or at the system text size when `traits` is nil.
+    func uiFont(for traits: UITraitCollection?) -> UIFont {
+        let base = UIFont(descriptor: UIFontDescriptor(name: name, size: size), size: size)
+        return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base, compatibleWith: traits)
+    }
+
+    /// SwiftUI has no conversion from a UIKit text style. Only the styles `Theme.Fonts` uses are here.
+    private var swiftUITextStyle: Font.TextStyle {
+        switch textStyle {
+        case .largeTitle: .largeTitle
+        case .body: .body
+        case .subheadline: .subheadline
+        case .footnote: .footnote
+        default: preconditionFailure("Add \(textStyle.rawValue) to swiftUITextStyle")
+        }
+    }
+}
+
+/// Every colour, font and size of the design. Views take their values from here.
+enum Theme {
+    enum Colors {
+        static let screen = ThemeColor(hex: 0xF2F2F5)
+        static let card = ThemeColor(hex: 0xFFFFFF)
+        static let searchField = ThemeColor(hex: 0xE4E4E9)
+        static let accent = ThemeColor(hex: 0x2F5BEA)
+        static let onAccent = ThemeColor(hex: 0xFFFFFF)
+        static let text = ThemeColor(hex: 0x1A1A1A)
+        static let doneText = ThemeColor(hex: 0x6B6B70)
+        /// Headings, empty text, pencils and ×.
+        static let secondaryText = ThemeColor(hex: 0x5F5F66)
+        static let placeholder = ThemeColor(hex: 0x76766F)
+        static let searchIcon = ThemeColor(hex: 0x6B6B70)
+        static let openIcon = ThemeColor(hex: 0x8A8A90)
+        static let divider = ThemeColor(hex: 0xE8E8EC)
+        static let error = ThemeColor(hex: 0xB3261E)
+    }
+
+    enum Fonts {
+        static let title = ThemeFont(name: "Inter-Bold", size: 34, textStyle: .largeTitle)
+        /// Fields, task titles, and the loading and server-down text.
+        static let body = ThemeFont(name: "Inter-Regular", size: 17, textStyle: .body)
+        /// Add and Save.
+        static let button = ThemeFont(name: "Inter-SemiBold", size: 17, textStyle: .body)
+        /// Create group.
+        static let smallButton = ThemeFont(name: "Inter-SemiBold", size: 15, textStyle: .subheadline)
+        static let picker = ThemeFont(name: "Inter-Medium", size: 15, textStyle: .subheadline)
+        static let heading = ThemeFont(name: "Inter-SemiBold", size: 13, textStyle: .footnote)
+        /// The text of an empty group, the empty state and the no-match text.
+        static let note = ThemeFont(name: "Inter-Regular", size: 15, textStyle: .subheadline)
+        /// Errors.
+        static let message = ThemeFont(name: "Inter-Regular", size: 13, textStyle: .footnote)
+
+        static let all = [title, body, button, smallButton, picker, heading, note, message]
+    }
+
+    enum Sizes {
+        static let screenMargin: CGFloat = 16
+        static let controlHeight: CGFloat = 44
+        static let controlCorner: CGFloat = 10
+        static let controlGap: CGFloat = 8
+        static let pickerMaxWidth: CGFloat = 112
+        static let createBorder: CGFloat = 1
+        static let editBorder: CGFloat = 2
+        static let cardCorner: CGFloat = 12
+        static let rowHeight: CGFloat = 48
+        static let divider: CGFloat = 1
+        static let icon: CGFloat = 22
+    }
+
+    static let disabledOpacity: Double = 0.45
+}
