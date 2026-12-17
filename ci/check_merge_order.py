@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check AC2 of #8: the backend PR is merged before the iOS PR.
 
+AC104 of #13 and AC163 of #17 ask for the same order. The output says AC2 for them too.
+
 Usage: check_merge_order.py BACKEND_JSON IOS_JSON
 
 Each file holds `gh pr list/view --json number,state,mergedAt` output: one PR object or
