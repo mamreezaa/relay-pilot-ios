@@ -80,6 +80,16 @@ extension XCTestCase {
         server.recordedRequests.filter { $0.method == "PATCH" }.count
     }
 
+    /// Launches the app with these lists and the on-screen keyboard. `todos` must hold a task: it waits for one.
+    @MainActor
+    func launchForEditing(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
+        server.stub("GET", "/groups", .init(status: 200, body: groups))
+        server.stub("GET", "/todos", .init(status: 200, body: todos))
+        let app = launchApp(apiBaseURL: url, softwareKeyboard: true)
+        XCTAssertTrue(todoTitleRows(app).firstMatch.waitForExistence(timeout: 10), "list did not load")
+        return app
+    }
+
     /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
     @MainActor
     func openEdit(_ app: XCUIApplication, _ pencilLabel: String) -> XCUIElement {
@@ -105,6 +115,23 @@ extension XCTestCase {
         }
         let current = field.value as? String ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+    }
+
+    /// No edit field is open, and `text` shows as a title or a heading.
+    @MainActor
+    func assertEditClosed(_ app: XCUIApplication, showing text: String, timeout: TimeInterval = 10) {
+        XCTAssertTrue(element(app, "edit-field").waitForNonExistence(timeout: timeout), "the field is still open")
+        XCTAssertTrue(staticText(app, text).waitForExistence(timeout: 5), "'\(text)' does not show")
+    }
+
+    /// The group headings and task titles in the order they show.
+    @MainActor
+    func textsTopToBottom(_ app: XCUIApplication) -> [String] {
+        app.staticTexts
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-' OR identifier BEGINSWITH 'group-heading-'"))
+            .allElementsBoundByIndex
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.label)
     }
 
     /// Taps `field` and deletes its current text.

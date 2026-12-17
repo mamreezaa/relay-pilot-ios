@@ -9,7 +9,7 @@ final class EditTaskUITests: XCTestCase {
     func testAC111SaveAndReturnSaveTheTrimmedText() throws {
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(status: 200, body: #"{"id":1,"title":"Oat milk","done":false}"#))
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milk)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milk)
 
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "  Oat milk  ")
@@ -30,7 +30,7 @@ final class EditTaskUITests: XCTestCase {
 
     func testAC112CancelBringsBackTheOldText() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milk)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milk)
 
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
@@ -44,8 +44,8 @@ final class EditTaskUITests: XCTestCase {
 
     func testAC113StartingAnotherEditDropsTheFirst() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"}]"#,
-                               todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"}]"#,
+                                   todos: Self.milkInGroceries)
 
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
@@ -63,7 +63,7 @@ final class EditTaskUITests: XCTestCase {
         let (server, url) = try startServer()
         server.stub("POST", "/todos", .init(status: 201, body: #"{"id":2,"title":"Call dad","done":false}"#))
         server.stub("POST", "/groups", .init(status: 201, body: #"{"id":1,"name":"Home"}"#))
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milk)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milk)
 
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
@@ -104,7 +104,7 @@ final class EditTaskUITests: XCTestCase {
 
     func testAC115EmptyTextCannotBeSaved() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milk)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milk)
 
         let field = openEdit(app, "Edit Buy milk")
         let save = app.buttons["edit-save"]
@@ -127,7 +127,7 @@ final class EditTaskUITests: XCTestCase {
         let longTitle = String(repeating: "a", count: 201)
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(status: 400, body: #"{"error":"title must be 1-200 characters"}"#))
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milk)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milk)
 
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: longTitle)
@@ -148,7 +148,7 @@ final class EditTaskUITests: XCTestCase {
             status: 200, body: #"{"id":2,"title":"Oat milk","done":false,"groupId":1}"#))
         server.stub("PATCH", "/todos/3", .init(
             status: 200, body: #"{"id":3,"title":"Brown eggs","done":true,"groupId":1}"#))
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: #"""
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: #"""
             [{"id":1,"title":"Buy bread","done":false,"groupId":1},
              {"id":2,"title":"Buy milk","done":false,"groupId":1},
              {"id":3,"title":"Eggs","done":true,"groupId":1}]
@@ -175,7 +175,7 @@ final class EditTaskUITests: XCTestCase {
     func testAC124SearchUsesTheNewTitleAtOnce() throws {
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(status: 200, body: #"{"id":1,"title":"Buy rice","done":false}"#))
-        let app = launchLoaded(server, url, groups: "[]", todos:
+        let app = launchForEditing(server, url, groups: "[]", todos:
             #"[{"id":1,"title":"Buy milk","done":false},{"id":2,"title":"Call mom","done":false}]"#)
 
         type(app, "milk", into: "search-field")
@@ -203,7 +203,7 @@ final class EditTaskUITests: XCTestCase {
         server.stub("PATCH", "/todos/1", .init(
             status: 200, body: #"{"id":1,"title":"Oat milk","done":false,"groupId":1}"#, delay: delay))
         server.stub("PATCH", "/groups/1", .init(status: 200, body: #"{"id":1,"name":"Food"}"#))
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         _ = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
@@ -231,7 +231,7 @@ final class EditTaskUITests: XCTestCase {
     func testAC145NotFoundReplacesTheWholeScreen() throws {
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(status: 404, body: #"{"error":"not found"}"#))
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         _ = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
@@ -251,7 +251,7 @@ final class EditTaskUITests: XCTestCase {
 
     func testAC146UnchangedTextSendsNothing() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         for (pencil, text) in [("Edit Buy milk", "Buy milk"), ("Rename Groceries", "Groceries")] {
             let field = openEdit(app, pencil)
@@ -267,20 +267,6 @@ final class EditTaskUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func launchLoaded(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
-        server.stub("GET", "/groups", .init(status: 200, body: groups))
-        server.stub("GET", "/todos", .init(status: 200, body: todos))
-        let app = launchApp(apiBaseURL: url, softwareKeyboard: true)
-        XCTAssertTrue(todoTitleRows(app).firstMatch.waitForExistence(timeout: 10), "list did not load")
-        return app
-    }
-
-    /// No edit field is open, and `text` shows as a title or a heading.
-    private func assertEditClosed(_ app: XCUIApplication, showing text: String, timeout: TimeInterval = 10) {
-        XCTAssertTrue(element(app, "edit-field").waitForNonExistence(timeout: timeout), "the field is still open")
-        XCTAssertTrue(staticText(app, text).waitForExistence(timeout: 5), "'\(text)' does not show")
-    }
-
     private func type(_ app: XCUIApplication, _ text: String, into identifier: String) {
         let field = app.textFields[identifier]
         field.tap()
@@ -291,14 +277,5 @@ final class EditTaskUITests: XCTestCase {
     private func waitForValue(_ element: XCUIElement, _ expected: String) -> Bool {
         let exp = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: element)
         return XCTWaiter().wait(for: [exp], timeout: 5) == .completed
-    }
-
-    /// The group headings and task titles in the order they show.
-    private func textsTopToBottom(_ app: XCUIApplication) -> [String] {
-        app.staticTexts
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-' OR identifier BEGINSWITH 'group-heading-'"))
-            .allElementsBoundByIndex
-            .sorted { $0.frame.minY < $1.frame.minY }
-            .map(\.label)
     }
 }

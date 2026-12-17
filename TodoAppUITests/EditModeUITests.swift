@@ -13,7 +13,7 @@ final class EditModeUITests: XCTestCase {
 
     func testAC109EveryTaskAndHeadingHasOnePencil() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: #"""
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: #"""
             [{"id":1,"title":"Call mom","done":false,"groupId":null},
              {"id":2,"title":"Buy milk","done":false,"groupId":1},
              {"id":3,"title":"Eggs","done":true,"groupId":1}]
@@ -35,8 +35,8 @@ final class EditModeUITests: XCTestCase {
         let longTitle = String(repeating: "W", count: 200)
         let longName = String(repeating: "W", count: 50)
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: #"[{"id":1,"name":"\#(longName)"}]"#,
-                               todos: #"[{"id":1,"title":"\#(longTitle)","done":false,"groupId":1}]"#)
+        let app = launchForEditing(server, url, groups: #"[{"id":1,"name":"\#(longName)"}]"#,
+                                   todos: #"[{"id":1,"title":"\#(longTitle)","done":false,"groupId":1}]"#)
 
         assertUsable(app, ["edit-todo-1", "rename-group-1"])
         keepScreenshot(app, named: "AC109 long texts with pencils")
@@ -55,7 +55,7 @@ final class EditModeUITests: XCTestCase {
 
     func testAC110PencilOpensAFocusedFieldWithTheTextSelected() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         var field = openEdit(app, "Edit Buy milk")
         XCTAssertEqual(field.label, "Task title")
@@ -90,7 +90,7 @@ final class EditModeUITests: XCTestCase {
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(
             status: 200, body: #"{"id":1,"title":"Oat milk","done":false,"groupId":1}"#))
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         // No tap and no delete before typing: each reopened field has the focus and its text is selected.
         _ = openEdit(app, "Edit Buy milk")
@@ -119,7 +119,7 @@ final class EditModeUITests: XCTestCase {
     func testAC110EditingTheLastTaskStaysAboveTheKeyboard() throws {
         let todos = (1...30).map { #"{"id":\#($0),"title":"Task \#($0)","done":false}"# }
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: "[]", todos: "[\(todos.joined(separator: ","))]")
+        let app = launchForEditing(server, url, groups: "[]", todos: "[\(todos.joined(separator: ","))]")
 
         let pencil = element(app, "edit-todo-30")
         for _ in 0..<10 where !(pencil.exists && pencil.isHittable) {
@@ -147,7 +147,7 @@ final class EditModeUITests: XCTestCase {
         let (server, url) = try startServer()
         server.stub("POST", "/todos/1/complete", .init(status: 200, body:
             #"{"id":1,"title":"Buy milk","done":true,"groupId":1}"#))
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
 
         _ = openEdit(app, "Edit Buy milk")
         element(app, "todo-icon-1").tap()
@@ -175,7 +175,7 @@ final class EditModeUITests: XCTestCase {
         let (server, url) = try startServer()
         server.stub("PATCH", "/todos/1", .init(
             status: 200, body: #"{"id":1,"title":"Oat milk","done":false}"#, delay: delay))
-        let app = launchLoaded(server, url, groups: "[]", todos: Self.milkAndMom)
+        let app = launchForEditing(server, url, groups: "[]", todos: Self.milkAndMom)
 
         let field = openEdit(app, "Edit Buy milk")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
@@ -208,7 +208,7 @@ final class EditModeUITests: XCTestCase {
 
     func testAC166NoOutOfScopeControlsWithPencils() throws {
         let (server, url) = try startServer()
-        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+        let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
         let expected = ["Add", "Create group", "Edit Buy milk", "Group, No group", "Rename Groceries"]
         XCTAssertEqual(app.buttons.allElementsBoundByIndex.map(\.label).sorted(), expected)
 
@@ -223,14 +223,6 @@ final class EditModeUITests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    private func launchLoaded(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
-        server.stub("GET", "/groups", .init(status: 200, body: groups))
-        server.stub("GET", "/todos", .init(status: 200, body: todos))
-        let app = launchApp(apiBaseURL: url, softwareKeyboard: true)
-        XCTAssertTrue(todoTitleRows(app).firstMatch.waitForExistence(timeout: 10), "list did not load")
-        return app
-    }
 
     /// The pencil is a 44 x 44 tap area beside the text, not over it.
     private func assertPencil(_ app: XCUIApplication, _ identifier: String, isRightOf text: XCUIElement) {
