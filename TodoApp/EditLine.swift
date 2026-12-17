@@ -7,6 +7,8 @@ struct EditLine<Icon: View>: View {
     let label: String
     /// Stands before the field; empty for a group.
     @ViewBuilder let icon: Icon
+    /// The last message. Its space stays when it hides: if a heading gets lower, the list takes the focus from its field.
+    @State private var lastError: String?
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -34,7 +36,14 @@ struct EditLine<Icon: View>: View {
                     .font(.body) // also in a heading, which has a font of its own
                     .foregroundStyle(.red)
                     .accessibilityIdentifier("edit-error")
+            } else if let lastError {
+                Text(lastError)
+                    .font(.body)
+                    .hidden()
             }
+        }
+        .onChange(of: model.edit?.error) { _, error in
+            if let error { lastError = error }
         }
     }
 }
