@@ -5,9 +5,12 @@ extension XCTestCase {
     ///
     /// With `softwareKeyboard` the on-screen keyboard shows also when the simulator has a hardware
     /// keyboard connected. Without it, it may exist for the test but lie below the screen.
+    /// With `textSize` the app uses that text size instead of the simulator's.
     @MainActor
-    func launchApp(apiBaseURL: URL, softwareKeyboard: Bool = false) -> XCUIApplication {
+    func launchApp(apiBaseURL: URL, softwareKeyboard: Bool = false,
+                   textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize.rawValue] }
         if softwareKeyboard { app.launchArguments += ["-AutomaticMinimizationEnabled", "NO"] }
         app.launchEnvironment["API_BASE_URL"] = apiBaseURL.absoluteString
         app.launch()

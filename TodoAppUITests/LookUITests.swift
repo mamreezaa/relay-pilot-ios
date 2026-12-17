@@ -102,6 +102,26 @@ final class LookUITests: XCTestCase {
         keepScreenshot(app, named: "AC156 long group name")
     }
 
+    /// A test cannot see that a title is cut: the screenshots show that.
+    func testAC156PickerStaysReadableAtALargeTextSize() throws {
+        let (server, url) = try startServer()
+        server.stub("GET", "/todos", .init(status: 200, body: "[]"))
+        for textSize in [UIContentSizeCategory.accessibilityLarge, .accessibilityExtraExtraExtraLarge] {
+            let app = launchApp(apiBaseURL: url, textSize: textSize)
+            let field = app.textFields["new-task-field"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10), "did not load")
+            keepScreenshot(app, named: "AC156 picker at \(textSize.rawValue)")
+
+            let picker = app.buttons["group-picker"]
+            XCTAssertGreaterThan(picker.frame.width, 112, "picker at \(textSize.rawValue)")
+            XCTAssertGreaterThanOrEqual(field.frame.width, 100, "New task field at \(textSize.rawValue)")
+            for control in [field, picker, app.buttons["add-button"]] {
+                XCTAssertTrue(app.frame.contains(control.frame), "\(control) is outside the window")
+                XCTAssertTrue(control.isHittable, "\(control) cannot be tapped")
+            }
+        }
+    }
+
     func testAC156WholeFieldBoxTakesTheTap() throws {
         let (server, url) = try startServer()
         server.stub("GET", "/todos", .init(status: 200, body: "[]"))

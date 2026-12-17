@@ -86,14 +86,16 @@ struct TodoListView: View {
             HStack(spacing: Theme.Sizes.controlGap) {
                 BoxTextField(placeholder: Copy.newTaskPlaceholder, text: $model.draft)
                     .accessibilityIdentifier("new-task-field")
+                    .frame(minWidth: 100) // stays usable next to a wide picker
                 GroupPicker(groups: model.groups, selection: $model.selectedGroupID)
                     .accessibilityIdentifier("group-picker")
+                    .layoutPriority(1) // gets what the label of Add and the field's minimum leave
                 Button(Copy.addButton) {
                     Task { await model.add() }
                 }
                 .buttonStyle(FilledButtonStyle())
                 .accessibilityIdentifier("add-button")
-                .layoutPriority(1) // at large text sizes the field gives way, not the label
+                .layoutPriority(2) // at large text sizes the field gives way, not the label
             }
             if let addError = model.addError {
                 message(addError)

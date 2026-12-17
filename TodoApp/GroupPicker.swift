@@ -9,6 +9,9 @@ struct GroupPicker: UIViewRepresentable {
     /// The picked group's ID; nil is 'No group'.
     @Binding var selection: Int?
 
+    /// The cap grows with the text, so that a short name stays readable at large text sizes.
+    @ScaledMetric(relativeTo: .subheadline) private var maxWidth = Theme.Sizes.pickerMaxWidth
+
     func makeUIView(context: Context) -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.titleLineBreakMode = .byTruncatingTail
@@ -27,6 +30,7 @@ struct GroupPicker: UIViewRepresentable {
         let button = UIButton(configuration: configuration)
         button.showsMenuAsPrimaryAction = true
         button.changesSelectionAsPrimaryAction = true
+        button.titleLabel?.minimumScaleFactor = 0.5
         return button
     }
 
@@ -36,14 +40,16 @@ struct GroupPicker: UIViewRepresentable {
         let options = [action(Copy.noGroup, id: nil)] + groups.map { action($0.name, id: $0.id) }
         button.menu = UIMenu(options: .singleSelection, children: options)
         button.configuration?.title = pickedName
+        // Large text shrinks before it is cut. At the default size a long name would only get too small.
+        button.titleLabel?.adjustsFontSizeToFitWidth = context.environment.dynamicTypeSize > .large
         button.accessibilityLabel = "\(Copy.groupPicker), \(pickedName)"
     }
 
-    /// As wide as the picked name on one line, up to a fixed width, or narrower when there is less room.
+    /// As wide as the picked name on one line, up to the cap, or narrower when there is less room.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
         let ideal = uiView.intrinsicContentSize
         return CGSize(
-            width: min(ideal.width, Theme.Sizes.pickerMaxWidth, proposal.width ?? .infinity),
+            width: min(ideal.width, maxWidth, proposal.width ?? .infinity),
             height: max(Theme.Sizes.controlHeight, ideal.height)
         )
     }
