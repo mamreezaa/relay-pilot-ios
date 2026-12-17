@@ -186,8 +186,9 @@ private struct GroupHeading: View {
 
     var body: some View {
         if model.edit?.target == .group(group.id) {
-            EditLine(model: model, target: .group(group.id), label: Copy.groupNameField) {}
-                .padding(.trailing, Theme.Sizes.buttonMargin)
+            EditLine(model: model, target: .group(group.id), label: Copy.groupNameField, padding: EdgeInsets(
+                top: 0, leading: 0, bottom: Theme.Sizes.groupEditMargin, trailing: Theme.Sizes.buttonMargin
+            )) {}
         } else {
             HStack(spacing: 0) {
                 Text(group.name)
@@ -217,10 +218,10 @@ private struct TodoRow: View {
 
     var body: some View {
         if model.edit?.target == .todo(todo.id) {
-            EditLine(model: model, target: .todo(todo.id), label: Copy.taskTitleField) { icon }
-                .padding(.vertical, Theme.Sizes.editPadding)
-                .padding(.leading, Theme.Sizes.cardPadding)
-                .padding(.trailing, Theme.Sizes.buttonMargin)
+            EditLine(model: model, target: .todo(todo.id), label: Copy.taskTitleField, padding: EdgeInsets(
+                top: Theme.Sizes.editPadding, leading: Theme.Sizes.cardPadding,
+                bottom: Theme.Sizes.editPadding, trailing: Theme.Sizes.buttonMargin
+            )) { icon }
         } else {
             HStack(spacing: 0) {
                 HStack(spacing: Theme.Sizes.iconGap) {

@@ -16,9 +16,10 @@ struct EditField: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextField {
         let field = WindowAwareTextField()
-        field.borderStyle = .roundedRect
-        field.font = .preferredFont(forTextStyle: .body)
-        field.adjustsFontForContentSizeCategory = true
+        let inset = Theme.Sizes.editBorder + Theme.Sizes.editFieldPadding
+        field.textInsets = UIEdgeInsets(top: 0, left: inset, bottom: 0, right: inset)
+        field.backgroundColor = Theme.Colors.card.uiColor
+        field.layer.borderWidth = Theme.Sizes.editBorder
         field.autocorrectionType = .no
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.textChanged), for: .editingChanged)
@@ -29,6 +30,8 @@ struct EditField: UIViewRepresentable {
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.target = target
         field.accessibilityLabel = label
+        let border = model.edit?.error == nil ? Theme.Colors.accent : Theme.Colors.error
+        field.layer.borderColor = border.uiColor.cgColor
         if field.text != model.editText { field.text = model.editText }
         // The list may reuse the field of the last edit, which then does not enter its window again.
         if model.editWantsFocus, field.window != nil { context.coordinator.takeFocus(field) }
@@ -37,7 +40,7 @@ struct EditField: UIViewRepresentable {
     /// As wide as there is room for, and at least 44 high.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
         let ideal = uiView.intrinsicContentSize
-        return CGSize(width: proposal.width ?? ideal.width, height: max(44, ideal.height))
+        return CGSize(width: proposal.width ?? ideal.width, height: max(Theme.Sizes.controlHeight, ideal.height))
     }
 
     @MainActor
@@ -86,7 +89,7 @@ struct EditField: UIViewRepresentable {
     }
 }
 
-private final class WindowAwareTextField: UITextField {
+private final class WindowAwareTextField: BoxUITextField {
     var didEnterWindow: ((UITextField) -> Void)?
 
     override func didMoveToWindow() {

@@ -121,6 +121,17 @@ enum Theme {
         static let emptyPadding: CGFloat = 13
         /// Above and below the edit line of a task.
         static let editPadding: CGFloat = 2
+        /// Under the edit line of a group.
+        static let groupEditMargin: CGFloat = 4
+        /// Between icon, field, × and Save.
+        static let editGap: CGFloat = 4
+        /// Between the border of the edit field and its text.
+        static let editFieldPadding: CGFloat = 10
+        /// On both sides of the Save text.
+        static let savePadding: CGFloat = 10
+        /// Above and below the message of an edit.
+        static let messageTop: CGFloat = 2
+        static let messageBottom: CGFloat = 8
         static let divider: CGFloat = 1
         static let icon: CGFloat = 22
     }

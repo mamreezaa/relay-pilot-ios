@@ -22,7 +22,18 @@ struct OutlinedButtonStyle: ButtonStyle {
     }
 }
 
-/// What both styles share: one line of text, at least 44 high, that takes taps in its whole box.
+/// Save in an edit line: accent text without a fill. Lighter while it is disabled.
+struct TextButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControlLabel(configuration: configuration, font: Theme.Fonts.button, padding: Theme.Sizes.savePadding)
+            .foregroundStyle(Theme.Colors.accent.color)
+            .opacity(isEnabled ? ControlLabel.opacity(configuration) : Theme.disabledOpacity)
+    }
+}
+
+/// What the styles share: one line of text, at least 44 high, that takes taps in its whole box.
 private struct ControlLabel: View {
     static let box = RoundedRectangle(cornerRadius: Theme.Sizes.controlCorner, style: .continuous)
 
