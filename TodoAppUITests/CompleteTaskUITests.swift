@@ -20,9 +20,11 @@ final class CompleteTaskUITests: XCTestCase {
         let app = launchApp(apiBaseURL: url)
         let title1 = element(app, "todo-title-1")
         XCTAssertTrue(title1.waitForExistence(timeout: 10), "list did not load")
-        XCTAssertLessThan(title1.frame.maxX, app.frame.width * 0.85,
+        XCTAssertLessThan(title1.frame.maxX, app.frame.width * 0.6,
                           "title must end left of the tap point so the tap lands outside the text")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0))
+        XCTAssertGreaterThan(app.buttons["edit-todo-1"].frame.minX, app.frame.width * 0.6,
+                             "pencil must start right of the tap point so the tap lands outside it")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0))
             .withOffset(CGVector(dx: 0, dy: title1.frame.midY)).tap()
 
         XCTAssertTrue(waitForValue(element(app, "todo-icon-1"), Self.doneSymbol, timeout: 10),

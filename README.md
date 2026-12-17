@@ -4,7 +4,11 @@ A SwiftUI iPhone to-do app for the Relay pilot, built by Relay's dev agent. The 
 
 The New group row is below the add-task row. Type a name and tap Create group: the new group appears below the others once the server has saved it. The app trims the name and checks it before sending anything. An empty name does nothing. A name over 50 characters shows "Group name must be 1-50 characters". A name already in use (ignoring case) shows "A group with this name already exists". If the server rejects a task or a group name, its own message shows under that field. In all these error cases your text stays.
 
-The search field is below the New group row, directly above the list. It filters the list by task title (case-insensitive, in memory only). If a launch fetch fails, or Add, Create group or Complete fails for any reason other than such a rejection, "Can't reach the server" replaces the screen until the next launch.
+Every task, open or done, and every group heading has a pencil at the right edge. Tap it to change the task title or the group name in place. The text becomes a field with the text selected, followed by × (Cancel) and Save. Save or Return saves the text without the spaces around it, and × keeps the old text. The new text shows once the server has saved it. The task or group keeps its place, a task also keeps its group and done state, and the Group picker and the search use the new text at once. While the app waits for the server, the field, ×, Save and the pencils do nothing. If the text has not changed, the field closes and nothing is sent. You can't save an empty text. Only one item can be edited at a time: tapping another pencil drops the text you have not saved.
+
+A new group name gets the same checks and messages as in the New group row. Changing only upper and lower case, such as "groceries" to "Groceries", is allowed. The server checks the length of a task title. If the app or the server rejects the text, the message shows under the field and your text stays. The message hides when you change the text.
+
+The search field is below the New group row, directly above the list. It filters the list by task title (case-insensitive, in memory only). If a launch fetch fails, or Add, Create group, Complete or Save fails for any reason other than such a rejection, "Can't reach the server" replaces the screen until the next launch.
 
 The issue and the spec wiki live on `mamreezaa/relay-pilot`.
 
@@ -73,4 +77,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, and the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108 (AC44 and AC61 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108, and the edit ACs AC109 to AC115, AC117 to AC119, AC121 to AC124, AC140 to AC142, AC144 to AC146 and AC166 (AC44, AC61 and AC143 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

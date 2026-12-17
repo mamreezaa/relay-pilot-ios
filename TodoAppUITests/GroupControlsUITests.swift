@@ -100,15 +100,17 @@ final class GroupControlsUITests: XCTestCase {
         keepScreenshot(app, named: "AC68 group called No group picked")
     }
 
-    private func assertOnlyTheThreeButtons(_ app: XCUIApplication) {
-        XCTAssertEqual(app.buttons.count, 3)
-        for identifier in ["add-button", "create-group-button", "group-picker"] {
+    private func assertOnlyTheFiveButtons(_ app: XCUIApplication) {
+        XCTAssertEqual(app.buttons.count, 5)
+        for identifier in ["add-button", "create-group-button", "group-picker", "rename-group-1", "edit-todo-1"] {
             XCTAssertTrue(app.buttons[identifier].exists, "\(identifier) missing")
         }
         for word in ["Rename", "Delete", "Move", "Collapse", "Reorder"] {
             let matches = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS[c] %@", word))
-            XCTAssertEqual(matches.count, 0, "unexpected control labelled like \"\(word)\"")
+            let allowed = word == "Rename" ? ["Rename Groceries"] : []
+            XCTAssertEqual(matches.allElementsBoundByIndex.map(\.label), allowed,
+                           "unexpected control labelled like \"\(word)\"")
         }
     }
 
@@ -122,14 +124,14 @@ final class GroupControlsUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10), "list did not load")
         let heading = element(app, "group-heading-1").firstMatch
         XCTAssertEqual(heading.label, "Groceries")
-        assertOnlyTheThreeButtons(app)
+        assertOnlyTheFiveButtons(app)
 
         for target in [heading, title] {
             target.swipeLeft()
             target.swipeRight()
         }
         pause(seconds: 1)
-        assertOnlyTheThreeButtons(app)
+        assertOnlyTheFiveButtons(app)
         XCTAssertEqual(heading.label, "Groceries")
         XCTAssertTrue(server.recordedRequests.filter { $0.method != "GET" }.isEmpty, "swiping must send nothing")
         keepScreenshot(app, named: "AC108 no out-of-scope group controls")
