@@ -277,6 +277,85 @@ final class APIClientTests: XCTestCase {
         }
     }
 
+    func testAC141EditRequestsArePATCHWithJSONBody() {
+        let client = APIClient(baseURL: base, transport: StubTransport(status: 200, body: "{}"))
+        let cases: [(URLRequest, String, String)] = [
+            (client.editTodoRequest(id: 1, title: "Oat milk"), "http://127.0.0.1:5555/todos/1", #"{"title":"Oat milk"}"#),
+            (client.renameGroupRequest(id: 1, name: "Food"), "http://127.0.0.1:5555/groups/1", #"{"name":"Food"}"#),
+        ]
+        for (request, url, body) in cases {
+            XCTAssertEqual(request.httpMethod, "PATCH", url)
+            XCTAssertEqual(request.url?.absoluteString, url)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json", url)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json", url)
+            XCTAssertEqual(request.httpBody.flatMap { String(data: $0, encoding: .utf8) }, body, url)
+        }
+    }
+
+    func testAC141EditsDecode200() async throws {
+        let todoStub = StubTransport(status: 200, body: #"{"id":1,"title":"Oat milk","done":true,"groupId":2}"#)
+        let todo = try await APIClient(baseURL: base, transport: todoStub).editTodo(id: 1, title: "Oat milk")
+        XCTAssertEqual(todo, Todo(id: 1, title: "Oat milk", done: true, groupId: 2))
+        XCTAssertEqual(todoStub.requests.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }, ["PATCH /todos/1"])
+
+        let groupStub = StubTransport(status: 200, body: #"{"id":1,"name":"Food"}"#)
+        let group = try await APIClient(baseURL: base, transport: groupStub).renameGroup(id: 1, name: "Food")
+        XCTAssertEqual(group, TodoGroup(id: 1, name: "Food"))
+        XCTAssertEqual(groupStub.requests.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }, ["PATCH /groups/1"])
+    }
+
+    func testAC144EditsMap400And409ToRejectedWithAPIMessage() async {
+        let cases = [
+            (400, "title must be 1-200 characters"),
+            (400, "group name must be 1-50 characters"),
+            (409, "group already exists"),
+        ]
+        for (status, message) in cases {
+            await assertEditsThrow(.rejected(message), "\(status) \(message)") {
+                StubTransport(status: status, body: #"{"error":"\#(message)"}"#)
+            }
+        }
+    }
+
+    func testAC145EditsMapOtherFailuresToServerUnreachable() async {
+        for code in [URLError.Code.timedOut, .cannotConnectToHost] {
+            await assertEditsThrow(.serverUnreachable, "\(code)") { StubTransport(error: URLError(code)) }
+        }
+        // Each item body decodes as a task and as a group, so only the status or the id can fail it.
+        var cases: [(Int, String)] = [
+            (500, "{}"),
+            (404, #"{"error":"not found"}"#),
+            (201, #"{"id":1,"title":"Oat milk","done":false,"name":"Food"}"#),
+            (200, "not json"),
+            (200, #"{"id":2,"title":"Oat milk","done":false,"name":"Food"}"#),
+        ]
+        for status in [400, 409] {
+            for body in ["not json", "{}"] { cases.append((status, body)) }
+        }
+        for (status, body) in cases {
+            await assertEditsThrow(.serverUnreachable, "\(status) \(body)") { StubTransport(status: status, body: body) }
+        }
+    }
+
+    /// Runs `editTodo` and `renameGroup`, each on its own stub, and expects `expected` from both.
+    private func assertEditsThrow(
+        _ expected: APIError, _ label: String, file: StaticString = #filePath, line: UInt = #line,
+        stub: () -> StubTransport
+    ) async {
+        do {
+            _ = try await APIClient(baseURL: base, transport: stub()).editTodo(id: 1, title: "Oat milk")
+            XCTFail("editTodo: expected throw for \(label)", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error as? APIError, expected, "editTodo: \(label)", file: file, line: line)
+        }
+        do {
+            _ = try await APIClient(baseURL: base, transport: stub()).renameGroup(id: 1, name: "Food")
+            XCTFail("renameGroup: expected throw for \(label)", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error as? APIError, expected, "renameGroup: \(label)", file: file, line: line)
+        }
+    }
+
     private func assertServerUnreachable(_ client: APIClient, _ label: String, file: StaticString = #filePath, line: UInt = #line) async {
         do {
             _ = try await client.fetchTodos()

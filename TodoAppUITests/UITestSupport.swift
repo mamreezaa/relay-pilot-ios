@@ -2,9 +2,16 @@ import XCTest
 
 extension XCTestCase {
     /// Launches the app with `API_BASE_URL` pointing at `apiBaseURL`.
+    ///
+    /// With `softwareKeyboard` the on-screen keyboard shows also when the simulator has a hardware
+    /// keyboard connected. Without it, it may exist for the test but lie below the screen.
+    /// With `textSize` the app uses that text size instead of the simulator's.
     @MainActor
-    func launchApp(apiBaseURL: URL) -> XCUIApplication {
+    func launchApp(apiBaseURL: URL, softwareKeyboard: Bool = false,
+                   textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize.rawValue] }
+        if softwareKeyboard { app.launchArguments += ["-AutomaticMinimizationEnabled", "NO"] }
         app.launchEnvironment["API_BASE_URL"] = apiBaseURL.absoluteString
         app.launch()
         return app
@@ -17,6 +24,38 @@ extension XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// The pixel of the app at `point` (in points) has the sRGB colour `hex`, within 3 per channel.
+    @MainActor
+    func assertColor(_ app: XCUIApplication, at point: CGPoint, is hex: UInt32, _ message: String = "",
+                     file: StaticString = #filePath, line: UInt = #line) {
+        guard let actual = colors(app, in: CGRect(origin: point, size: .zero)).first else {
+            return XCTFail("no pixel at \(point)", file: file, line: line)
+        }
+        let expected = [16, 8, 0].map { Int((hex >> $0) & 0xFF) }
+        let matches = zip(actual, expected).allSatisfy { abs($0 - $1) <= 3 }
+        XCTAssertTrue(matches, "\(message): \(actual) at \(point) is not \(expected)", file: file, line: line)
+    }
+
+    /// The sRGB colours (red, green, blue) of the app's pixels in `area` (in points), at least one pixel.
+    @MainActor
+    func colors(_ app: XCUIApplication, in area: CGRect) -> [[Int]] {
+        guard let image = app.screenshot().image.cgImage else { return [] }
+        let scale = CGFloat(image.width) / app.frame.width
+        let width = max(1, Int(area.width * scale)), height = max(1, Int(area.height * scale))
+        let pixels = CGRect(x: (area.minX * scale).rounded(.down), y: (area.minY * scale).rounded(.down),
+                            width: CGFloat(width), height: CGFloat(height))
+        // The screenshot may be in Display P3. Drawing it converts it.
+        guard let cropped = image.cropping(to: pixels),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return [] }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (0..<width * height).map { pixel in
+            (0..<3).map { Int(data.load(fromByteOffset: pixel * 4 + $0, as: UInt8.self)) }
+        }
     }
 
     @MainActor
@@ -56,12 +95,78 @@ extension XCTestCase {
         element(app, "group-heading-\(groupId)").firstMatch
     }
 
+    /// The bodies of the `method` requests to `path`, oldest first.
+    @MainActor
+    func requestBodies(_ server: StubServer, _ method: String, _ path: String) -> [String] {
+        server.recordedRequests
+            .filter { $0.method == method && $0.path == path }
+            .map { String(decoding: $0.body, as: UTF8.self) }
+    }
+
     /// The bodies of the POST requests to `path`, oldest first.
     @MainActor
     func postBodies(_ server: StubServer, _ path: String) -> [String] {
-        server.recordedRequests
-            .filter { $0.method == "POST" && $0.path == path }
-            .map { String(decoding: $0.body, as: UTF8.self) }
+        requestBodies(server, "POST", path)
+    }
+
+    /// The number of PATCH requests, to any path.
+    @MainActor
+    func patchCount(_ server: StubServer) -> Int {
+        server.recordedRequests.filter { $0.method == "PATCH" }.count
+    }
+
+    /// Launches the app with these lists and the on-screen keyboard. `todos` must hold a task: it waits for one.
+    @MainActor
+    func launchForEditing(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
+        server.stub("GET", "/groups", .init(status: 200, body: groups))
+        server.stub("GET", "/todos", .init(status: 200, body: todos))
+        let app = launchApp(apiBaseURL: url, softwareKeyboard: true)
+        XCTAssertTrue(todoTitleRows(app).firstMatch.waitForExistence(timeout: 10), "list did not load")
+        return app
+    }
+
+    /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
+    @MainActor
+    func openEdit(_ app: XCUIApplication, _ pencilLabel: String) -> XCUIElement {
+        let pencil = app.buttons.matching(NSPredicate(format: "label == %@", pencilLabel)).firstMatch
+        XCTAssertTrue(pencil.waitForExistence(timeout: 10), "no pencil called \(pencilLabel)")
+        pencil.tap()
+        let field = app.textFields["edit-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(pencilLabel) opened no field")
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed,
+                       "\(pencilLabel) opened a field without the focus")
+        return field
+    }
+
+    /// Replaces the whole text of the open edit field by typing.
+    @MainActor
+    func replaceEditText(_ app: XCUIApplication, with text: String) {
+        let field = app.textFields["edit-field"]
+        if field.value(forKey: "hasKeyboardFocus") as? Bool != true {
+            // The right edge, so that the caret lands behind the text.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        }
+        let current = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+    }
+
+    /// No edit field is open, and `text` shows as a title or a heading.
+    @MainActor
+    func assertEditClosed(_ app: XCUIApplication, showing text: String, timeout: TimeInterval = 10) {
+        XCTAssertTrue(element(app, "edit-field").waitForNonExistence(timeout: timeout), "the field is still open")
+        XCTAssertTrue(staticText(app, text).waitForExistence(timeout: 5), "'\(text)' does not show")
+    }
+
+    /// The group headings and task titles in the order they show.
+    @MainActor
+    func textsTopToBottom(_ app: XCUIApplication) -> [String] {
+        app.staticTexts
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'todo-title-' OR identifier BEGINSWITH 'group-heading-'"))
+            .allElementsBoundByIndex
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.label)
     }
 
     /// Taps `field` and deletes its current text.
@@ -134,9 +239,11 @@ extension XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "group menu did not close")
     }
 
-    /// An open menu is a collection view of buttons; the task list holds no buttons.
+    /// An open menu is a collection view of buttons. So is the task list: its pencils, Save and ×
+    /// are left out by their identifiers.
     @MainActor
     private func groupPickerOptions(_ app: XCUIApplication) -> XCUIElementQuery {
-        app.collectionViews.buttons
+        app.collectionViews.buttons.matching(NSPredicate(
+            format: "NOT (identifier BEGINSWITH 'edit-' OR identifier BEGINSWITH 'rename-group-')"))
     }
 }

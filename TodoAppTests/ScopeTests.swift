@@ -25,12 +25,15 @@ final class ScopeTests: XCTestCase {
             client.listTodosRequest(),
             client.createTodoRequest(title: "x"),
             client.completeTodoRequest(id: 1),
+            client.editTodoRequest(id: 1, title: "x"),
+            client.renameGroupRequest(id: 1, name: "x"),
         ].map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }
-        XCTAssertEqual(built, ["GET /todos", "POST /todos", "POST /todos/1/complete"])
+        XCTAssertEqual(built, [
+            "GET /todos", "POST /todos", "POST /todos/1/complete", "PATCH /todos/1", "PATCH /groups/1",
+        ])
 
         let source = try String(contentsOf: RepoRoot.url.appending(path: "TodoApp/APIClient.swift"), encoding: .utf8)
         XCTAssertFalse(source.contains("\"DELETE\""))
-        XCTAssertFalse(source.contains("\"PATCH\""))
     }
 
     func testAC41AppSourcesUseNoSearchableOrToolbar() throws {

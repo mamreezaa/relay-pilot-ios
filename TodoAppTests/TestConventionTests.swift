@@ -49,9 +49,45 @@ final class TestConventionTests: XCTestCase {
         guard let start = text.range(of: "func \(name)(") else { return nil }
         let rest = text[start.upperBound...]
         let end = rest.range(of: "func ")?.lowerBound ?? rest.endIndex
-        return rest[..<end].split(separator: "\n")
+        return withoutCommentLines(String(rest[..<end]))
+    }
+
+    static func withoutCommentLines(_ text: String) -> String {
+        text.split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
             .joined(separator: "\n")
+    }
+
+    private func assertNamedTests(forACs numbers: [Int], line: UInt = #line) throws {
+        let files = try swiftFiles(in: "TodoAppTests") + swiftFiles(in: "TodoAppUITests")
+        let texts = try files.filter { $0.lastPathComponent != "TestConventionTests.swift" }.map(read)
+        for n in numbers {
+            XCTAssertTrue(texts.contains { Self.declaresTest(forAC: n, in: $0) }, "no test named testAC\(n)", line: line)
+        }
+    }
+
+    /// The UI test classes follow the convention, and their tests are named after `firstAC` or a later AC.
+    private func assertUITestConvention(in classes: [String], firstAC: Int, line: UInt = #line) throws {
+        for name in classes {
+            let text = try read(RepoRoot.url.appending(path: "TodoAppUITests/\(name).swift"))
+            let problems = Self.uiTestProblems(in: text, file: name)
+            XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"), line: line)
+            for test in Self.testNames(in: text) {
+                let number = test.prefixMatch(of: /testAC(\d+)/).flatMap { Int($0.1) } ?? 0
+                XCTAssertGreaterThanOrEqual(
+                    number, firstAC, "\(name): \(test) must be named testAC<n> with n of \(firstAC) or more", line: line)
+            }
+        }
+    }
+
+    /// `tests` holds the names of the tests that each file must declare.
+    private func assertDeclared(_ tests: [String: [String]], line: UInt = #line) throws {
+        for (path, names) in tests {
+            let declared = Self.testNames(in: try read(RepoRoot.url.appending(path: path)))
+            for name in names {
+                XCTAssertTrue(declared.contains(name), "\(path) no longer declares \(name)", line: line)
+            }
+        }
     }
 
     func testAC34EveryACFrom21To33HasANamedTest() throws {
@@ -161,6 +197,58 @@ final class TestConventionTests: XCTestCase {
                 body.contains("XCTAssertEqual(server.requestCount(\"GET\", \"\(path)\"), 1)"),
                 "testAC57SearchingSendsNoRequest must expect one GET \(path)"
             )
+        }
+    }
+
+    func testAC164EveryIOSEditACHasANamedTest() throws {
+        try assertNamedTests(
+            forACs: Array(109...115) + Array(117...119) + Array(121...124) + Array(140...146) + Array(155...162) + [166])
+    }
+
+    func testAC164EditAndLookUITestsUseNewACNumbersAndKeepScreenshots() throws {
+        try assertUITestConvention(
+            in: ["EditModeUITests", "EditTaskUITests", "RenameGroupUITests", "LookUITests", "ListLookUITests", "EditLookUITests"],
+            firstAC: 109)
+    }
+
+    func testAC164EveryLookACHasOneQAScreenshot() throws {
+        let code = try swiftFiles(in: "TodoAppUITests").map { Self.withoutCommentLines(try read($0)) }.joined(separator: "\n")
+        let numbers = code.matches(of: /qa-AC(\d+)/).compactMap { Int($0.1) }
+        for n in Array(155...160) + [162] {
+            XCTAssertEqual(numbers.filter { $0 == n }.count, 1, "number of screenshots named qa-AC\(n)")
+        }
+    }
+
+    func testAC165ChangedSignedOffTestsKeepTheirNames() throws {
+        try assertDeclared([
+            "TodoAppTests/ScopeTests.swift": [
+                "testAC37AppSourcesDeclareNoOutOfScopeControls",
+                "testAC37ClientOffersOnlyListCreateComplete",
+            ],
+            "TodoAppUITests/ScopeUITests.swift": ["testAC37NoOutOfScopeControlsAndSwipeRevealsNothing"],
+            "TodoAppUITests/SearchUITests.swift": [
+                "testAC41SearchFieldSitsBetweenAddRowAndListAndAddsNoButton",
+                "testAC59NoOutOfScopeSearchControls",
+            ],
+            "TodoAppUITests/GroupListUITests.swift": ["testAC70UngroupedTasksComeFirstThenGroupsOldestFirst"],
+            "TodoAppUITests/GroupControlsUITests.swift": ["testAC108NoOutOfScopeGroupControls"],
+            "TodoAppUITests/CompleteTaskUITests.swift": ["testAC29TappingOpenRowCompletesItInPlace"],
+        ])
+    }
+
+    /// The signed-off tests keep their own checks: shared helpers must not replace them.
+    func testAC165SignedOffConventionTestsKeepTheirOwnChecks() throws {
+        let text = try read(RepoRoot.url.appending(path: "TodoAppTests/TestConventionTests.swift"))
+        for name in [
+            "testAC106EveryGroupACHasANamedTest",
+            "testAC106GroupUITestsUseNewACNumbersAndKeepScreenshots",
+            "testAC107ChangedSignedOffTestsKeepTheirNames",
+        ] {
+            let body = try XCTUnwrap(Self.testBody(name, in: text), "\(name) is not declared")
+            XCTAssertTrue(body.contains("XCTAssert"), "\(name) has no assertion of its own")
+            for helper in ["assertNamedTests(", "assertUITestConvention(", "assertDeclared("] {
+                XCTAssertFalse(body.contains(helper), "\(name) must not call the shared helper \(helper)")
+            }
         }
     }
 
