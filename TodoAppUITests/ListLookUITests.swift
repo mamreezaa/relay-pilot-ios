@@ -86,6 +86,30 @@ final class ListLookUITests: XCTestCase {
         assertRoundCorners(app, top: empty.minY, bottom: empty.maxY, "the empty group")
     }
 
+    func testAC157LongHeadingAndEndOfTheListHaveSpace() throws {
+        let todos = (1...14).map { #"{"id":\#($0),"title":"Task \#($0)","done":false,"groupId":1}"# }
+        let (server, url) = try startServer()
+        server.stub("GET", "/groups", .init(
+            status: 200, body: #"[{"id":1,"name":"\#(String(repeating: "W", count: 50))"}]"#))
+        server.stub("GET", "/todos", .init(status: 200, body: "[\(todos.joined(separator: ","))]"))
+        let app = launchApp(apiBaseURL: url)
+        let first = element(app, "todo-title-1")
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "list did not load")
+
+        let name = heading(app, 1).frame
+        XCTAssertGreaterThan(name.height, 44, "the name must be on several lines")
+        XCTAssertEqual(first.frame.midY - Self.rowHeight / 2 - name.maxY, 8, accuracy: 1, "heading to card")
+        XCTAssertEqual(name.minY - app.textFields["search-field"].frame.maxY, 16 + 8, accuracy: 1, "above the heading")
+        keepScreenshot(app, named: "AC157 long heading")
+
+        for _ in 0..<3 { element(app, "todo-list").swipeUp() }
+        pause(seconds: 1) // the list comes to rest
+        let homeIndicator: CGFloat = 34
+        let lastCardEnd = element(app, "todo-title-14").frame.midY + Self.rowHeight / 2
+        XCTAssertEqual(app.frame.maxY - homeIndicator - lastCardEnd, 40, accuracy: 1, "space under the last card")
+        keepScreenshot(app, named: "AC157 end of the list")
+    }
+
     func testAC140WholeRowExceptThePencilCompletes() throws {
         let longTitle = String(repeating: "W", count: 60)
         let titles = [1: "Buy milk", 2: "Call mom", 3: "Eggs", 4: longTitle]
@@ -121,6 +145,7 @@ final class ListLookUITests: XCTestCase {
                 object: element(app, "todo-icon-\(place.id)"))
             XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 5), .completed,
                            "a tap \(place.name) does not complete")
+            XCTAssertEqual(server.requestCount("POST", "/todos/\(place.id)/complete"), 1, "a tap \(place.name)")
         }
         XCTAssertFalse(element(app, "edit-field").exists, "a tap beside the pencil must not edit")
         keepScreenshot(app, named: "AC140 completed by taps in the padding")

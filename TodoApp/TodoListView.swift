@@ -60,7 +60,8 @@ struct TodoListView: View {
                         // Not a padding in the rows: a tap beside a card would then complete its task.
                         .contentMargins(.horizontal, Theme.Sizes.screenMargin, for: .scrollContent)
                         // With the stack's gap this is 16 above the first card.
-                        .contentMargins(.vertical, Theme.Sizes.listMargin - Theme.Sizes.controlGap, for: .scrollContent)
+                        .contentMargins(.top, Theme.Sizes.listMargin - Theme.Sizes.controlGap, for: .scrollContent)
+                        .contentMargins(.bottom, Theme.Sizes.listEnd, for: .scrollContent)
                         .accessibilityIdentifier("todo-list")
                         // A message makes the edited line taller: keep it in front of the keyboard.
                         .onChange(of: model.edit?.error) {
@@ -170,7 +171,7 @@ struct TodoListView: View {
             .font(Theme.Fonts.note.font)
             .foregroundStyle(Theme.Colors.secondaryText.color)
             .padding(.horizontal, Theme.Sizes.cardPadding)
-            .padding(.vertical, 13)
+            .padding(.vertical, Theme.Sizes.emptyPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -195,6 +196,7 @@ private struct GroupHeading: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("group-heading-\(group.id)")
+                    .padding(.vertical, Theme.Sizes.headingPadding)
                 IconButton(symbol: "pencil", label: Copy.renameGroup(group.name)) {
                     model.startEdit(.group(group.id))
                 }
@@ -216,12 +218,12 @@ private struct TodoRow: View {
     var body: some View {
         if model.edit?.target == .todo(todo.id) {
             EditLine(model: model, target: .todo(todo.id), label: Copy.taskTitleField) { icon }
-                .padding(.vertical, 2)
+                .padding(.vertical, Theme.Sizes.editPadding)
                 .padding(.leading, Theme.Sizes.cardPadding)
                 .padding(.trailing, Theme.Sizes.buttonMargin)
         } else {
             HStack(spacing: 0) {
-                HStack(spacing: 12) {
+                HStack(spacing: Theme.Sizes.iconGap) {
                     icon
                     Text(todo.title)
                         .font(Theme.Fonts.body.font)
@@ -229,8 +231,8 @@ private struct TodoRow: View {
                         .strikethrough(TodoRowStyle.isStruckThrough(done: todo.done))
                         .accessibilityIdentifier("todo-title-\(todo.id)")
                 }
-                .padding(.vertical, 12)
-                .padding(.trailing, 4)
+                .padding(.vertical, Theme.Sizes.rowPadding)
+                .padding(.trailing, Theme.Sizes.titleMargin)
                 .frame(maxWidth: .infinity, minHeight: Theme.Sizes.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: complete)

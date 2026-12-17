@@ -106,7 +106,21 @@ enum Theme {
         static let cardGap: CGFloat = 8
         /// Between the controls and the list.
         static let listMargin: CGFloat = 16
+        /// Under the last card.
+        static let listEnd: CGFloat = 40
+        /// Above and below a heading. Shows only when the name has several lines.
+        static let headingPadding: CGFloat = 8
         static let rowHeight: CGFloat = 48
+        /// Above and below a task title.
+        static let rowPadding: CGFloat = 12
+        /// Between the icon and the title.
+        static let iconGap: CGFloat = 12
+        /// Between the title and the pencil.
+        static let titleMargin: CGFloat = 4
+        /// Above and below the text of an empty group.
+        static let emptyPadding: CGFloat = 13
+        /// Above and below the edit line of a task.
+        static let editPadding: CGFloat = 2
         static let divider: CGFloat = 1
         static let icon: CGFloat = 22
     }
