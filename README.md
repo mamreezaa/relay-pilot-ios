@@ -10,6 +10,8 @@ A new group name gets the same checks and messages as in the New group row. Chan
 
 The search field is below the New group row, directly above the list. It filters the list by task title (case-insensitive, in memory only). If a launch fetch fails, or Add, Create group, Complete or Save fails for any reason other than such a rejection, "Can't reach the server" replaces the screen until the next launch.
 
+Once the lists have loaded, the screen starts with the title "To-do". The app always has a light look, also in dark mode, and its text grows with the system text size. The font, Inter, is part of the app. Its licence is next to the font files in `TodoApp/Fonts`.
+
 The issue and the spec wiki live on `mamreezaa/relay-pilot`.
 
 ## Prerequisites
@@ -45,9 +47,9 @@ The build agent cannot run the iOS Simulator (sandbox), so CI runs only the unit
 6. prints `xcodebuild -showdestinations` for diagnosis;
 7. runs `xcodebuild test ... -destination 'platform=iOS Simulator,id=<udid>' -only-testing:TodoAppTests`.
 
-### Merge order (AC2, AC104)
+### Merge order (AC2, AC104, AC163)
 
-AC2 (to-do list, #8) and AC104 (groups, #13) say the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 2 when a file can't be read or isn't JSON, and 1 for any other problem (wrong order, an unmerged backend PR, bad PR data). Its output always says `AC2`, also for AC104.
+AC2 (to-do list, #8), AC104 (groups, #13) and AC163 (edit and new look, #17) say the backend PR is merged before the iOS PR. That is a process fact, so QA checks it against GitHub with `ci/check_merge_order.py` (Python 3, stdlib only). It exits 0 when the backend merged first (an iOS PR that is still open also passes), 2 when a file can't be read or isn't JSON, and 1 for any other problem (wrong order, an unmerged backend PR, bad PR data). Its output always says `AC2`, also for AC104 and AC163.
 
 For AC2:
 
@@ -65,7 +67,15 @@ gh pr list --repo mamreezaa/relay-pilot-ios --head feature/13-todo-groups --stat
 python3 ci/check_merge_order.py backend.json ios.json
 ```
 
-The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_` and `test_AC104_` tests), which `ci/test.sh` runs.
+For AC163:
+
+```sh
+gh pr list --repo mamreezaa/relay-pilot-backend --head feature/17-edit-tasks-and-groups --state all --json number,state,mergedAt > backend.json
+gh pr list --repo mamreezaa/relay-pilot-ios --head feature/17-edit-tasks-and-groups --state all --json number,state,mergedAt > ios.json
+python3 ci/check_merge_order.py backend.json ios.json
+```
+
+The rules are pinned by `ci/test_check_merge_order.py` (the `test_AC2_`, `test_AC104_` and `test_AC163_` tests), which `ci/test.sh` runs.
 
 ### UI tests (on a Mac)
 
@@ -77,4 +87,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108, and the edit ACs AC109 to AC115, AC117 to AC119, AC121 to AC124, AC140 to AC142, AC144 to AC146 and AC166 (AC44, AC61 and AC143 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108, the edit ACs AC109 to AC115, AC117 to AC119, AC121 to AC124, AC140 to AC142, AC144 to AC146 and AC166, and the look ACs AC155 to AC160 and AC162 (AC44, AC61, AC143 and AC161 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

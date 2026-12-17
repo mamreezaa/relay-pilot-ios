@@ -5,9 +5,12 @@ extension XCTestCase {
     ///
     /// With `softwareKeyboard` the on-screen keyboard shows also when the simulator has a hardware
     /// keyboard connected. Without it, it may exist for the test but lie below the screen.
+    /// With `textSize` the app uses that text size instead of the simulator's.
     @MainActor
-    func launchApp(apiBaseURL: URL, softwareKeyboard: Bool = false) -> XCUIApplication {
+    func launchApp(apiBaseURL: URL, softwareKeyboard: Bool = false,
+                   textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize.rawValue] }
         if softwareKeyboard { app.launchArguments += ["-AutomaticMinimizationEnabled", "NO"] }
         app.launchEnvironment["API_BASE_URL"] = apiBaseURL.absoluteString
         app.launch()
@@ -21,6 +24,38 @@ extension XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// The pixel of the app at `point` (in points) has the sRGB colour `hex`, within 3 per channel.
+    @MainActor
+    func assertColor(_ app: XCUIApplication, at point: CGPoint, is hex: UInt32, _ message: String = "",
+                     file: StaticString = #filePath, line: UInt = #line) {
+        guard let actual = colors(app, in: CGRect(origin: point, size: .zero)).first else {
+            return XCTFail("no pixel at \(point)", file: file, line: line)
+        }
+        let expected = [16, 8, 0].map { Int((hex >> $0) & 0xFF) }
+        let matches = zip(actual, expected).allSatisfy { abs($0 - $1) <= 3 }
+        XCTAssertTrue(matches, "\(message): \(actual) at \(point) is not \(expected)", file: file, line: line)
+    }
+
+    /// The sRGB colours (red, green, blue) of the app's pixels in `area` (in points), at least one pixel.
+    @MainActor
+    func colors(_ app: XCUIApplication, in area: CGRect) -> [[Int]] {
+        guard let image = app.screenshot().image.cgImage else { return [] }
+        let scale = CGFloat(image.width) / app.frame.width
+        let width = max(1, Int(area.width * scale)), height = max(1, Int(area.height * scale))
+        let pixels = CGRect(x: (area.minX * scale).rounded(.down), y: (area.minY * scale).rounded(.down),
+                            width: CGFloat(width), height: CGFloat(height))
+        // The screenshot may be in Display P3. Drawing it converts it.
+        guard let cropped = image.cropping(to: pixels),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return [] }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return (0..<width * height).map { pixel in
+            (0..<3).map { Int(data.load(fromByteOffset: pixel * 4 + $0, as: UInt8.self)) }
+        }
     }
 
     @MainActor

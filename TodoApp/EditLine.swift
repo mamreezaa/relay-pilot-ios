@@ -7,45 +7,38 @@ struct EditLine<Icon: View>: View {
     let target: EditTarget
     /// The field's accessibility name.
     let label: String
+    /// Around the line, but not around the message.
+    let padding: EdgeInsets
     /// Stands before the field; empty for a group.
     @ViewBuilder let icon: Icon
-    /// The last message. Its space stays when it hides: if a heading gets lower, the list takes the focus from its field.
-    @State private var lastError: String?
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Sizes.editGap) {
                 icon
                 EditField(model: model, target: target, label: label)
                     .accessibilityIdentifier("edit-field")
+                    .frame(minWidth: Theme.Sizes.fieldMinWidth) // stays usable next to a wide Save
                 IconButton(symbol: "xmark", label: Copy.cancelButton) { model.cancelEdit() }
                     .accessibilityIdentifier("edit-cancel")
-                Button {
+                Button(Copy.saveButton) {
                     Task { await model.saveEdit() }
-                } label: {
-                    Text(Copy.saveButton)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(TextButtonStyle())
                 .disabled(!model.canSaveEdit)
                 .accessibilityIdentifier("edit-save")
+                .layoutPriority(1) // at large text sizes the field gives way, not the label
             }
+            .padding(padding)
             if let error = model.edit?.error {
                 Text(error)
-                    .font(.body) // also in a heading, which has a font of its own
-                    .foregroundStyle(.red)
+                    .font(Theme.Fonts.message.font)
+                    .foregroundStyle(Theme.Colors.error.color)
                     .accessibilityIdentifier("edit-error")
-            } else if let lastError {
-                Text(lastError)
-                    .font(.body)
-                    .hidden()
+                    .padding(.horizontal, Theme.Sizes.cardPadding)
+                    .padding(.top, Theme.Sizes.messageTop)
+                    .padding(.bottom, Theme.Sizes.messageBottom)
             }
-        }
-        .onChange(of: model.edit?.error) { _, error in
-            if let error { lastError = error }
         }
     }
 }
@@ -59,7 +52,9 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .frame(minWidth: 44, minHeight: 44)
+                .font(Theme.Fonts.body.font)
+                .foregroundStyle(Theme.Colors.secondaryText.color)
+                .frame(minWidth: Theme.Sizes.controlHeight, minHeight: Theme.Sizes.controlHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
