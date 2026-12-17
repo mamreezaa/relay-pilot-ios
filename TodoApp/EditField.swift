@@ -1,0 +1,80 @@
+import SwiftUI
+
+/// The single-line text field of the open edit.
+///
+/// A `UITextField`, because SwiftUI's `TextField` cannot refuse typing while it keeps the focus
+/// and the keyboard, and gives up the focus on Return.
+struct EditField: UIViewRepresentable {
+    let model: TodoListModel
+    let label: String
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(model: model)
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = WindowAwareTextField()
+        field.borderStyle = .roundedRect
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.autocorrectionType = .no
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.textChanged), for: .editingChanged)
+        field.didEnterWindow = { [coordinator = context.coordinator] in coordinator.takeFocus($0) }
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        field.accessibilityLabel = label
+        if field.text != model.editText { field.text = model.editText }
+    }
+
+    /// As wide as there is room for, and at least 44 high.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        let ideal = uiView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? ideal.width, height: max(44, ideal.height))
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        private let model: TodoListModel
+
+        init(model: TodoListModel) {
+            self.model = model
+        }
+
+        /// Focuses `field` and selects its text, once per opened edit.
+        func takeFocus(_ field: UITextField) {
+            // Not now: the field may enter its window during a view update, when the model must not change.
+            Task { [model] in
+                guard model.editWantsFocus, field.window != nil, field.becomeFirstResponder() else { return }
+                field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+                model.editDidTakeFocus()
+            }
+        }
+
+        /// During a save the field refuses every change, but keeps the focus and the keyboard.
+        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
+                       replacementString string: String) -> Bool {
+            !model.isSavingEdit
+        }
+
+        @objc func textChanged(_ field: UITextField) {
+            model.editText = field.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            Task { await model.saveEdit() }
+            return false
+        }
+    }
+}
+
+private final class WindowAwareTextField: UITextField {
+    var didEnterWindow: ((UITextField) -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { didEnterWindow?(self) }
+    }
+}

@@ -14,4 +14,11 @@ enum Copy {
     static let createGroupButton = "Create group"
     static let noGroup = "No group"
     static let groupPicker = "Group"
+    static let taskTitleField = "Task title"
+    static let groupNameField = "Group name"
+    static let saveButton = "Save"
+    static let cancelButton = "Cancel"
+
+    static func editTask(_ title: String) -> String { "Edit \(title)" }
+    static func renameGroup(_ name: String) -> String { "Rename \(name)" }
 }
