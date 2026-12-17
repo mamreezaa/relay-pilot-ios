@@ -18,7 +18,7 @@ struct EditLine<Icon: View>: View {
                 icon
                 EditField(model: model, target: target, label: label)
                     .accessibilityIdentifier("edit-field")
-                    .frame(minWidth: 100) // stays usable next to a wide Save
+                    .frame(minWidth: Theme.Sizes.fieldMinWidth) // stays usable next to a wide Save
                 IconButton(symbol: "xmark", label: Copy.cancelButton) { model.cancelEdit() }
                     .accessibilityIdentifier("edit-cancel")
                 Button(Copy.saveButton) {

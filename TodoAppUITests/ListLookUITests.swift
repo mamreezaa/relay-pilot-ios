@@ -104,7 +104,7 @@ final class ListLookUITests: XCTestCase {
 
         for _ in 0..<3 { element(app, "todo-list").swipeUp() }
         pause(seconds: 1) // the list comes to rest
-        let homeIndicator: CGFloat = 34
+        let homeIndicator: CGFloat = 34 // its height on the iPhone 17, which these tests run on
         let lastCardEnd = element(app, "todo-title-14").frame.midY + Self.rowHeight / 2
         XCTAssertEqual(app.frame.maxY - homeIndicator - lastCardEnd, 40, accuracy: 1, "space under the last card")
         keepScreenshot(app, named: "AC157 end of the list")

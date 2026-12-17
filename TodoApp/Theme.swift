@@ -33,7 +33,13 @@ struct ThemeFont {
         return UIFontMetrics(forTextStyle: textStyle).scaledFont(for: base, compatibleWith: traits)
     }
 
+    /// How far a text may shrink at the text size `category`: down to its size at the default text size.
+    func smallestScale(for category: UIContentSizeCategory) -> CGFloat {
+        min(1, size / uiFont(for: UITraitCollection(preferredContentSizeCategory: category)).pointSize)
+    }
+
     /// SwiftUI has no conversion from a UIKit text style.
+    /// `.extraLargeTitle` and `.extraLargeTitle2` become `.body` too: SwiftUI does not offer them on iOS.
     private var swiftUITextStyle: Font.TextStyle {
         switch textStyle {
         case .largeTitle: .largeTitle
@@ -72,6 +78,7 @@ enum Theme {
 
     enum Fonts {
         static let title = ThemeFont(name: "Inter-Bold", size: 34, textStyle: .largeTitle)
+        static let titleTracking: CGFloat = -0.68
         /// Fields, task titles, and the loading and server-down text.
         static let body = ThemeFont(name: "Inter-Regular", size: 17, textStyle: .body)
         /// Add and Save.
@@ -94,6 +101,18 @@ enum Theme {
         static let controlHeight: CGFloat = 44
         static let controlCorner: CGFloat = 10
         static let controlGap: CGFloat = 8
+        /// Between the title and the controls.
+        static let titleGap: CGFloat = 12
+        /// Between the edge of a field and its text. The messages under the fields line up with it.
+        static let fieldPadding: CGFloat = 12
+        /// Keeps a field usable next to wide controls.
+        static let fieldMinWidth: CGFloat = 100
+        /// For the magnifier and the gap after it. With the field's padding this is 36 before the search text.
+        static let searchIconSpace: CGFloat = 24
+        /// On both sides of the text of Add, of Create group and of the picker.
+        static let addPadding: CGFloat = 14
+        static let createPadding: CGFloat = 12
+        static let pickerPadding: CGFloat = 10
         static let pickerMaxWidth: CGFloat = 112
         static let createBorder: CGFloat = 1
         static let editBorder: CGFloat = 2

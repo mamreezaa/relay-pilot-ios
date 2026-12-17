@@ -42,6 +42,7 @@ final class ThemeTests: XCTestCase {
         assertFont(Theme.Fonts.button, "Inter-SemiBold", 17, .body)
         assertFont(Theme.Fonts.smallButton, "Inter-SemiBold", 15, .subheadline)
         assertFont(Theme.Fonts.picker, "Inter-Medium", 15, .subheadline)
+        XCTAssertEqual(Theme.Sizes.fieldPadding + Theme.Sizes.searchIconSpace, 36)
     }
 
     func testAC157ListValues() {
@@ -88,6 +89,18 @@ final class ThemeTests: XCTestCase {
         for (uiKit, swiftUI) in styles {
             let font = ThemeFont(name: "Inter-Regular", size: 17, textStyle: uiKit).font
             XCTAssertEqual(font, .custom("Inter-Regular", size: 17, relativeTo: swiftUI), uiKit.rawValue)
+        }
+    }
+
+    func testAC158ShrunkTextNeverGetsSmallerThanAtTheDefaultTextSize() {
+        let font = Theme.Fonts.picker
+        for size in [UIContentSizeCategory.extraSmall, .large] {
+            XCTAssertEqual(font.smallestScale(for: size), 1, size.rawValue)
+        }
+        for size in [UIContentSizeCategory.extraLarge, .accessibilityLarge, .accessibilityExtraExtraExtraLarge] {
+            let scaled = font.uiFont(for: UITraitCollection(preferredContentSizeCategory: size)).pointSize
+            XCTAssertGreaterThan(scaled, 15, size.rawValue)
+            XCTAssertEqual(scaled * font.smallestScale(for: size), 15, accuracy: 0.01, size.rawValue)
         }
     }
 

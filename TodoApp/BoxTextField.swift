@@ -37,11 +37,9 @@ struct BoxTextField: UIViewRepresentable {
     let placeholder: String
     @Binding var text: String
     var background = Theme.Colors.card
-    var leadingInset = Self.textInset
+    var leadingInset = Theme.Sizes.fieldPadding
     var autocorrection = UITextAutocorrectionType.default
     var capitalization = UITextAutocapitalizationType.sentences
-
-    static let textInset: CGFloat = 12
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -62,7 +60,7 @@ struct BoxTextField: UIViewRepresentable {
 
     func updateUIView(_ field: BoxUITextField, context: Context) {
         context.coordinator.text = $text
-        field.textInsets = UIEdgeInsets(top: 0, left: leadingInset, bottom: 0, right: Self.textInset)
+        field.textInsets = UIEdgeInsets(top: 0, left: leadingInset, bottom: 0, right: Theme.Sizes.fieldPadding)
         if field.text != text { field.text = text }
     }
 

@@ -3,8 +3,8 @@ import SwiftUI
 struct TodoListView: View {
     @Bindable var model: TodoListModel
 
-    /// The room for the magnifier in front of the search text. It grows with the text, as the magnifier does.
-    @ScaledMetric(relativeTo: .body) private var searchInset: CGFloat = 36
+    /// Grows with the text style of the magnifier, so that the gap after it stays in proportion.
+    @ScaledMetric(relativeTo: .subheadline) private var searchIconSpace = Theme.Sizes.searchIconSpace
 
     var body: some View {
         ZStack {
@@ -79,13 +79,13 @@ struct TodoListView: View {
     private var title: some View {
         Text(Copy.appTitle)
             .font(Theme.Fonts.title.font)
-            .tracking(-0.68)
+            .tracking(Theme.Fonts.titleTracking)
             .foregroundStyle(Theme.Colors.text.color)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("app-title")
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Sizes.screenMargin)
-            .padding(.bottom, 12 - Theme.Sizes.controlGap) // the stack adds its gap
+            .padding(.bottom, Theme.Sizes.titleGap - Theme.Sizes.controlGap) // the stack adds its gap
     }
 
     private var controls: some View {
@@ -93,7 +93,7 @@ struct TodoListView: View {
             HStack(spacing: Theme.Sizes.controlGap) {
                 BoxTextField(placeholder: Copy.newTaskPlaceholder, text: $model.draft)
                     .accessibilityIdentifier("new-task-field")
-                    .frame(minWidth: 100) // stays usable next to a wide picker
+                    .frame(minWidth: Theme.Sizes.fieldMinWidth) // stays usable next to a wide picker
                 GroupPicker(groups: model.groups, selection: $model.selectedGroupID)
                     .accessibilityIdentifier("group-picker")
                     .layoutPriority(1) // gets what the label of Add and the field's minimum leave
@@ -111,7 +111,7 @@ struct TodoListView: View {
             HStack(spacing: Theme.Sizes.controlGap) {
                 BoxTextField(placeholder: Copy.newGroupPlaceholder, text: $model.newGroupName, autocorrection: .no)
                     .accessibilityIdentifier("new-group-field")
-                    .frame(minWidth: 100) // stays usable next to the longer label
+                    .frame(minWidth: Theme.Sizes.fieldMinWidth) // stays usable next to the longer label
                 Button(Copy.createGroupButton) {
                     Task { await model.createGroup() }
                 }
@@ -124,14 +124,15 @@ struct TodoListView: View {
                     .accessibilityIdentifier("group-error")
             }
             BoxTextField(placeholder: Copy.searchPlaceholder, text: $model.searchText,
-                         background: Theme.Colors.searchField, leadingInset: searchInset,
+                         background: Theme.Colors.searchField,
+                         leadingInset: Theme.Sizes.fieldPadding + searchIconSpace,
                          autocorrection: .no, capitalization: .none)
                 .accessibilityIdentifier("search-field")
                 .overlay(alignment: .leading) {
                     Image(systemName: "magnifyingglass")
                         .font(Theme.Fonts.note.font)
                         .foregroundStyle(Theme.Colors.searchIcon.color)
-                        .padding(.leading, BoxTextField.textInset)
+                        .padding(.leading, Theme.Sizes.fieldPadding)
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                 }
@@ -144,7 +145,7 @@ struct TodoListView: View {
         Text(text)
             .font(Theme.Fonts.message.font)
             .foregroundStyle(Theme.Colors.error.color)
-            .padding(.leading, BoxTextField.textInset)
+            .padding(.leading, Theme.Sizes.fieldPadding)
     }
 
     /// The text that stands in for the list.

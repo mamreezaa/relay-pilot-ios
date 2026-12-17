@@ -23,14 +23,15 @@ struct GroupPicker: UIViewRepresentable {
         configuration.baseForegroundColor = Theme.Colors.accent.uiColor
         configuration.indicator = .popup
         configuration.indicatorColorTransformer = .init { _ in Theme.Colors.accent.uiColor }
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10)
+        configuration.contentInsets = NSDirectionalEdgeInsets(
+            top: 0, leading: Theme.Sizes.pickerPadding, bottom: 0, trailing: Theme.Sizes.pickerPadding)
         configuration.background.backgroundColor = Theme.Colors.card.uiColor
         configuration.background.cornerRadius = Theme.Sizes.controlCorner
         configuration.cornerStyle = .fixed
         let button = UIButton(configuration: configuration)
         button.showsMenuAsPrimaryAction = true
         button.changesSelectionAsPrimaryAction = true
-        button.titleLabel?.minimumScaleFactor = 0.5
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
         return button
     }
 
@@ -40,8 +41,9 @@ struct GroupPicker: UIViewRepresentable {
         let options = [action(Copy.noGroup, id: nil)] + groups.map { action($0.name, id: $0.id) }
         button.menu = UIMenu(options: .singleSelection, children: options)
         button.configuration?.title = pickedName
-        // Large text shrinks before it is cut. At the default size a long name would only get too small.
-        button.titleLabel?.adjustsFontSizeToFitWidth = context.environment.dynamicTypeSize > .large
+        // Large text shrinks before it is cut, but not below its default size: a long name would get too small.
+        button.titleLabel?.minimumScaleFactor = Theme.Fonts.picker.smallestScale(
+            for: UIContentSizeCategory(context.environment.dynamicTypeSize))
         button.accessibilityLabel = "\(Copy.groupPicker), \(pickedName)"
     }
 

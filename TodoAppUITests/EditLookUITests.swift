@@ -72,32 +72,26 @@ final class EditLookUITests: XCTestCase {
     }
 
     /// The row gets lower when the message hides. At the end of a scrolled list that also moves the rows.
-    func testAC121FieldKeepsTheFocusAtTheEndOfTheList() throws {
+    func testAC121FieldKeepsTheFocusWhenTheMessageHides() throws {
         let todos = (1...20).map { #"{"id":\#($0),"title":"Task \#($0)","done":false,"groupId":2}"# }
         let (server, url) = try startServer()
-        server.stub("PATCH", "/todos/20", .init(status: 400, body: #"{"error":"title must be 1-200 characters"}"#))
+        for id in [1, 20] {
+            server.stub("PATCH", "/todos/\(id)", .init(
+                status: 400, body: #"{"error":"title must be 1-200 characters"}"#))
+        }
         server.stub("PATCH", "/groups/3", .init(status: 409, body: #"{"error":"group already exists"}"#))
         let app = launchForEditing(
             server, url, groups: #"[{"id":2,"name":"Work"},{"id":3,"name":"Home"}]"#,
             todos: "[\(todos.joined(separator: ","))]")
         let lastPencil = app.buttons["rename-group-3"]
-        for _ in 0..<10 where !(lastPencil.exists && lastPencil.isHittable) {
-            element(app, "todo-list").swipeUp()
-        }
 
-        for pencil in ["Edit Task 20", "Rename Home"] {
-            let field = openEdit(app, pencil)
-            replaceEditText(app, with: "Garden")
-            app.buttons["edit-save"].tap()
-            let message = element(app, "edit-error")
-            XCTAssertTrue(message.waitForExistence(timeout: 10), "\(pencil): no message")
-            pause(seconds: 1) // the list scrolls
-            app.typeText("s")
-            XCTAssertTrue(message.waitForNonExistence(timeout: 5), "\(pencil): the message must hide")
-            pause(seconds: 1) // the row gets lower
-            XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "\(pencil): the focus is lost")
-            app.typeText("x")
-            XCTAssertEqual(field.value as? String, "Gardensx", pencil)
+        for pencil in ["Edit Task 1", "Edit Task 20", "Rename Home"] {
+            if pencil != "Edit Task 1" {
+                for _ in 0..<10 where !(lastPencil.exists && lastPencil.isHittable) {
+                    element(app, "todo-list").swipeUp()
+                }
+            }
+            assertFocusStaysWhenTheMessageHides(app, pencil)
             keepScreenshot(app, named: "AC121 \(pencil) after the message")
             app.buttons["edit-cancel"].tap()
         }
@@ -127,6 +121,31 @@ final class EditLookUITests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Leaves the edit open. Types on the on-screen keyboard, because `typeText` hides it for a moment.
+    private func assertFocusStaysWhenTheMessageHides(_ app: XCUIApplication, _ pencil: String) {
+        let field = openEdit(app, pencil)
+        replaceEditText(app, with: "Garden")
+        app.buttons["edit-save"].tap()
+        let message = element(app, "edit-error")
+        XCTAssertTrue(message.waitForExistence(timeout: 10), "\(pencil): no message")
+        pause(seconds: 1) // the list scrolls and the keyboard comes back
+        let nextKey = key(app, "s")
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: nextKey)
+        XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 10), .completed, "\(pencil): no on-screen keyboard")
+        nextKey.tap()
+        XCTAssertTrue(message.waitForNonExistence(timeout: 5), "\(pencil): the message must hide")
+        pause(seconds: 1) // the row gets lower
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "\(pencil): the focus is lost")
+        XCTAssertTrue(key(app, "x").isHittable, "\(pencil): the keyboard is gone")
+        key(app, "x").tap()
+        XCTAssertEqual((field.value as? String)?.lowercased(), "gardensx", pencil)
+    }
+
+    /// A letter of the on-screen keyboard. Its label is a capital while shift is on.
+    private func key(_ app: XCUIApplication, _ letter: String) -> XCUIElement {
+        app.keys.matching(NSPredicate(format: "label ==[c] %@", letter)).firstMatch
+    }
 
     /// Opens the edit and types its `text` again: the handles of selected text have a shadow that tints the pixels.
     private func openEditWithoutSelection(_ app: XCUIApplication, _ pencilLabel: String, text: String) {

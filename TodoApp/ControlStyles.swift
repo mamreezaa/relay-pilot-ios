@@ -3,7 +3,7 @@ import SwiftUI
 /// The main action next to a field: white text on the accent colour.
 struct FilledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ControlLabel(configuration: configuration, font: Theme.Fonts.button, padding: 14)
+        ControlLabel(configuration: configuration, font: Theme.Fonts.button, padding: Theme.Sizes.addPadding)
             .foregroundStyle(Theme.Colors.onAccent.color)
             .background(Theme.Colors.accent.color, in: ControlLabel.box)
             .opacity(ControlLabel.opacity(configuration))
@@ -13,7 +13,7 @@ struct FilledButtonStyle: ButtonStyle {
 /// The second action next to a field: accent text and border, no fill.
 struct OutlinedButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        ControlLabel(configuration: configuration, font: Theme.Fonts.smallButton, padding: 12)
+        ControlLabel(configuration: configuration, font: Theme.Fonts.smallButton, padding: Theme.Sizes.createPadding)
             .foregroundStyle(Theme.Colors.accent.color)
             .overlay {
                 ControlLabel.box.strokeBorder(Theme.Colors.accent.color, lineWidth: Theme.Sizes.createBorder)
