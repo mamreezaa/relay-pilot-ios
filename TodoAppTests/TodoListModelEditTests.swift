@@ -373,6 +373,27 @@ final class TodoListModelEditTests: XCTestCase {
         XCTAssertEqual(m.state, .loaded([oatMilk, mom]))
     }
 
+    /// Composed text reaches the field without `shouldChangeCharactersIn`.
+    func testAC142TextComposedDuringASaveDoesNotStayInTheField() async {
+        let (m, gate, arrived) = await gated(held: 1)
+        let coordinator = EditField.Coordinator(model: m)
+        let field = UITextField()
+        m.startEdit(.todo(1))
+        field.text = "Oat milk"
+        coordinator.textChanged(field)
+        XCTAssertEqual(m.editText, "Oat milk")
+
+        let save = Task { await m.saveEdit() }
+        await fulfillment(of: [arrived], timeout: 5)
+        field.text = "Oat milkか"
+        coordinator.textChanged(field)
+        XCTAssertEqual(field.text, "Oat milk")
+        XCTAssertEqual(m.editText, "Oat milk")
+
+        gate.release(status: 200, body: oatMilkReply)
+        await save.value
+    }
+
     func testAC142OtherActionsStillWorkDuringASave() async {
         let dad = Todo(id: 3, title: "Call dad", done: false)
         let momDone = Todo(id: 2, title: "Call mom", done: true)

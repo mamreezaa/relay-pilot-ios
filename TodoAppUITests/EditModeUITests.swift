@@ -86,6 +86,36 @@ final class EditModeUITests: XCTestCase {
         XCTAssertEqual(patchCount(server), 0)
     }
 
+    func testAC110ReopeningTheSameItemTakesTheFocusAgain() throws {
+        let (server, url) = try startServer()
+        server.stub("PATCH", "/todos/1", .init(
+            status: 200, body: #"{"id":1,"title":"Oat milk","done":false,"groupId":1}"#))
+        let app = launchLoaded(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
+
+        // No tap and no delete before typing: each reopened field has the focus and its text is selected.
+        _ = openEdit(app, "Edit Buy milk")
+        element(app, "edit-cancel").tap()
+        var field = openEdit(app, "Edit Buy milk")
+        app.typeText("Oat milk")
+        XCTAssertEqual(field.value as? String, "Oat milk", "reopened after Cancel")
+
+        app.buttons["edit-save"].tap()
+        field = openEdit(app, "Edit Oat milk")
+        app.typeText("Soy milk")
+        XCTAssertEqual(field.value as? String, "Soy milk", "reopened after a save")
+        keepScreenshot(app, named: "AC110 task reopened after a save")
+        element(app, "edit-cancel").tap()
+
+        _ = openEdit(app, "Rename Groceries")
+        element(app, "edit-cancel").tap()
+        field = openEdit(app, "Rename Groceries")
+        app.typeText("Food")
+        XCTAssertEqual(field.value as? String, "Food", "group reopened after Cancel")
+        keepScreenshot(app, named: "AC110 group reopened after Cancel")
+        XCTAssertEqual(requestBodies(server, "PATCH", "/todos/1"), [#"{"title":"Oat milk"}"#])
+        XCTAssertEqual(patchCount(server), 1)
+    }
+
     func testAC110EditingTheLastTaskStaysAboveTheKeyboard() throws {
         let todos = (1...30).map { #"{"id":\#($0),"title":"Task \#($0)","done":false}"# }
         let (server, url) = try startServer()
@@ -148,6 +178,7 @@ final class EditModeUITests: XCTestCase {
         let app = launchLoaded(server, url, groups: "[]", todos: Self.milkAndMom)
 
         let field = openEdit(app, "Edit Buy milk")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
         replaceEditText(app, with: "Oat milk")
         let saveTapped = Date()
         app.buttons["edit-save"].tap()
@@ -162,6 +193,8 @@ final class EditModeUITests: XCTestCase {
         for identifier in ["edit-save", "edit-cancel", "edit-todo-2"] {
             XCTAssertTrue(app.buttons[identifier].isEnabled, "\(identifier) must not be greyed out")
         }
+        pause(seconds: 2) // the test's typing hides the on-screen keyboard for a moment
+        assertAboveTheKeyboard(app, ["edit-field", "edit-cancel", "edit-save"])
         keepScreenshot(app, named: "qa-AC142")
         XCTAssertLessThan(Date().timeIntervalSince(saveTapped), delay, "the answer came before the checks ended")
 

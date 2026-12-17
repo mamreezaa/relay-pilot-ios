@@ -27,6 +27,8 @@ struct EditField: UIViewRepresentable {
     func updateUIView(_ field: UITextField, context: Context) {
         field.accessibilityLabel = label
         if field.text != model.editText { field.text = model.editText }
+        // The list may reuse the field of the last edit, which then does not enter its window again.
+        if model.editWantsFocus, field.window != nil { context.coordinator.takeFocus(field) }
     }
 
     /// As wide as there is room for, and at least 44 high.
@@ -45,7 +47,8 @@ struct EditField: UIViewRepresentable {
 
         /// Focuses `field` and selects its text, once per opened edit.
         func takeFocus(_ field: UITextField) {
-            // Not now: the field may enter its window during a view update, when the model must not change.
+            // Not now: this is called during view updates, when the model must not change.
+            // With two tasks waiting, the first one clears `editWantsFocus` and the second does nothing.
             Task { [model] in
                 guard model.editWantsFocus, field.window != nil, field.becomeFirstResponder() else { return }
                 field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
@@ -60,6 +63,11 @@ struct EditField: UIViewRepresentable {
         }
 
         @objc func textChanged(_ field: UITextField) {
+            // Composed text arrives without `shouldChangeCharactersIn`.
+            if model.isSavingEdit {
+                field.text = model.editText
+                return
+            }
             model.editText = field.text ?? ""
         }
 

@@ -80,7 +80,7 @@ extension XCTestCase {
         server.recordedRequests.filter { $0.method == "PATCH" }.count
     }
 
-    /// Taps the pencil with this label and returns the edit field it opens.
+    /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
     @MainActor
     func openEdit(_ app: XCUIApplication, _ pencilLabel: String) -> XCUIElement {
         let pencil = app.buttons.matching(NSPredicate(format: "label == %@", pencilLabel)).firstMatch
@@ -88,6 +88,10 @@ extension XCTestCase {
         pencil.tap()
         let field = app.textFields["edit-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "\(pencilLabel) opened no field")
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed,
+                       "\(pencilLabel) opened a field without the focus")
         return field
     }
 
