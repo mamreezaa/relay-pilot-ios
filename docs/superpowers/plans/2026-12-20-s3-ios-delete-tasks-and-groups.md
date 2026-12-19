@@ -100,7 +100,7 @@
 
 - [ ] **Step 1: Write the failing tests** (`TodoListModelDeleteGroupTests`, default lists of Task 1)
   - `testAC169EmptyGroupIsDeletedWithoutAQuestion`; `testAC170GroupGoesWithAllItsTasksOnlyAfterConfirming` (question is `GroupQuestion(groupID: 1, name: "Groceries", taskCount: 3)`, no DELETE before the confirm; after it groups [Home], tasks [4]); `testAC170ConfirmingTwiceSendsOneRequest` (gated).
-  - `testAC171AndAC195QuestionCopy` → split in two: `testAC195QuestionCopyForSeveralTasks`, `testAC171QuestionCopyForOneTask`, exact strings of R4.
+  - `testAC195QuestionCopyForSeveralTasks`, `testAC171QuestionCopyForOneTask`, exact strings of R4.
   - `testAC172NumberIncludesTasksHiddenByASearch`: search 'milk' → `taskCount` 3, still one `GET /todos`.
   - `testAC173CancelChangesNothing`: same state and groups, 0 DELETE, question nil.
   - `testAC174DeletedGroupResetsOnlyItsOwnChoice`: picked 1, delete 1 → nil; picked 2, delete 1 → 2.
