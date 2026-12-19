@@ -201,6 +201,25 @@ class MergeOrderTests(unittest.TestCase):
                 self.assertEqual(p.returncode, 1, p.stdout)
                 self.assertIn(reason, p.stderr)
 
+    def test_AC208_backend_merged_first_exits_0(self):
+        backend = [merged(16, "2026-12-21T09:00:00Z")]
+        for ios in ([pr(21, "OPEN", None)], [merged(21, "2026-12-21T10:00:00Z")]):
+            with self.subTest(ios=ios):
+                p = run_cli(backend, ios)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertIn("backend #16 merged 2026-12-21T09:00:00Z before ios #21", p.stdout)
+
+    def test_AC208_ios_merged_first_exits_1(self):
+        ios = [merged(21, "2026-12-21T09:00:00Z")]
+        for backend, reason in (
+            ([merged(16, "2026-12-21T10:00:00Z")], "which is not before ios PR #21"),
+            ([pr(16, "OPEN", None)], "backend PR #16 is not merged"),
+        ):
+            with self.subTest(backend=backend):
+                p = run_cli(backend, ios)
+                self.assertEqual(p.returncode, 1, p.stdout)
+                self.assertIn(reason, p.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
