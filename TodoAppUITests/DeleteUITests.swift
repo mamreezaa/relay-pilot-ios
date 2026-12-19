@@ -67,7 +67,7 @@ final class DeleteUITests: XCTestCase {
         let field = openEdit(app, "Edit Buy milk")
         replaceEditText(app, with: "Oat milk")
         XCTAssertEqual(field.value as? String, "Oat milk")
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
         XCTAssertFalse(field.exists, "the edit is still open")
         XCTAssertEqual(textsTopToBottom(app), ["Call mom", "Home"])
         keepScreenshot(app, named: "qa-AC177")
@@ -123,7 +123,7 @@ final class DeleteUITests: XCTestCase {
 
         app = launchGroceries(server, url)
         searchMilk(app)
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
         assertNoMatch(app)
         keepScreenshot(app, named: "AC180 after a group delete")
         clearText(element(app, "search-field"))
@@ -132,7 +132,7 @@ final class DeleteUITests: XCTestCase {
     }
 
     func testAC196ItemStaysUntilTheAnswerAndRepeatedTapsSendOneRequest() throws {
-        // Spec example uses 5 s; the taps and checks take 2 s here, 10 s leaves room on a slower machine.
+        // Spec example uses 5 s; the taps and checks take 4 s here, 10 s leaves room on a slower machine.
         let delay: TimeInterval = 10
         let (server, url) = try startServer()
         server.stub("POST", "/todos/1/complete", Self.completedMilk)
@@ -148,6 +148,7 @@ final class DeleteUITests: XCTestCase {
         XCTAssertFalse(element(app, "edit-field").exists, "the pencil opened a field")
         XCTAssertTrue(element(app, "todo-title-1").exists, "the task must wait for the answer")
         assertNothingShowsTheWait(app, ["edit-todo-1", "delete-todo-1"])
+        pause(seconds: 1) // the pencil's press effect fades out first
         keepScreenshot(app, named: "qa-AC196")
         XCTAssertLessThan(Date().timeIntervalSince(firstTap), delay, "the answer came before the checks ended")
 

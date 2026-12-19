@@ -200,7 +200,7 @@ extension XCTestCase {
 
     /// Answers the question about 'Groceries' (group 1) with 'Delete group' and waits until the group is gone.
     @MainActor
-    func confirm(_ app: XCUIApplication, _ question: XCUIElement) {
+    func confirmGroceriesDelete(_ app: XCUIApplication, _ question: XCUIElement) {
         question.buttons["Delete group"].tap()
         XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question stays")
         XCTAssertTrue(heading(app, 1).waitForNonExistence(timeout: 10), "Groceries stays")

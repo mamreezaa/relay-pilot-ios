@@ -47,7 +47,7 @@ final class DeleteGroupUITests: XCTestCase {
         }
         XCTAssertEqual(deleteCount(server), 0, "deleted before the answer")
 
-        confirm(app, question)
+        confirmGroceriesDelete(app, question)
         XCTAssertEqual(textsTopToBottom(app), ["Call mom", "Home"])
         keepScreenshot(app, named: "qa-AC170")
     }
@@ -76,7 +76,7 @@ final class DeleteGroupUITests: XCTestCase {
         pause(seconds: 1) // the alert fades in
         keepScreenshot(app, named: "qa-AC172")
 
-        confirm(app, question)
+        confirmGroceriesDelete(app, question)
         clearText(element(app, "search-field"))
         XCTAssertTrue(element(app, "todo-title-4").waitForExistence(timeout: 5), "the search was not cleared")
         XCTAssertEqual(textsTopToBottom(app), ["Call mom", "Home"])
@@ -105,7 +105,7 @@ final class DeleteGroupUITests: XCTestCase {
         var app = launchGroceries(server, url)
 
         pickGroup(app, "Groceries")
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
         XCTAssertEqual(pickedGroup(app), "No group")
         XCTAssertEqual(pickerOptions(app), ["No group", "Home"])
         type(app, "Rice", into: "new-task-field")
@@ -119,7 +119,7 @@ final class DeleteGroupUITests: XCTestCase {
 
         app = launchGroceries(server, url)
         pickGroup(app, "Home")
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
         XCTAssertEqual(pickedGroup(app), "Home", "another group's delete changed the choice")
     }
 
@@ -127,7 +127,7 @@ final class DeleteGroupUITests: XCTestCase {
         let (server, url) = try startServer()
         server.stub("POST", "/groups", .init(status: 201, body: #"{"id":3,"name":"groceries"}"#))
         let app = launchGroceries(server, url)
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
 
         type(app, "groceries", into: "new-group-field")
         app.buttons["create-group-button"].tap()
@@ -144,7 +144,7 @@ final class DeleteGroupUITests: XCTestCase {
         let (server, url) = try startServer()
         let app = launchGroceries(server, url)
 
-        confirm(app, openQuestion(app, "Groceries"))
+        confirmGroceriesDelete(app, openQuestion(app, "Groceries"))
         XCTAssertEqual(textsTopToBottom(app), ["Call mom", "Home"])
         pause(seconds: 1) // a second load would be sent by now
         XCTAssertEqual(server.requestCount("DELETE", "/groups/1"), 1)
