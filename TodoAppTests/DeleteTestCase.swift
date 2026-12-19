@@ -16,6 +16,7 @@ class DeleteTestCase: XCTestCase {
         .json(404, #"{"error":"not found"}"#),
         .json(500, "{}"),
         .failure(.networkConnectionLost),
+        .failure(.timedOut),
         .json(200, "not json"),
         .json(200, #"{"id":9,"title":"Buy milk","done":false,"groupId":1,"name":"Groceries"}"#),
     ]

@@ -154,6 +154,23 @@ final class DeleteGroupUITests: XCTestCase {
         keepScreenshot(app, named: "qa-AC197")
     }
 
+    func testAC201FailureWhileTheQuestionIsOpenReplacesTheScreen() throws {
+        let delay: TimeInterval = 10 // long enough to open the question before the answer
+        let (server, url) = try startServer()
+        server.stub("POST", "/todos/4/complete", .init(status: 500, body: "{}", delay: delay))
+        let app = launchGroceries(server, url)
+
+        element(app, "todo-title-4").tap()
+        let question = openQuestion(app, "Groceries")
+        XCTAssertTrue(element(app, "server-down").waitForExistence(timeout: delay + 5), "server-down missing")
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question stays")
+        XCTAssertEqual(app.alerts.count, 0)
+        XCTAssertEqual(app.staticTexts.allElementsBoundByIndex.map(\.label), ["Can't reach the server"])
+        XCTAssertEqual(server.requestCount("POST", "/todos/4/complete"), 1)
+        XCTAssertEqual(deleteCount(server), 0)
+        keepScreenshot(app, named: "AC201 failure while the question is open")
+    }
+
     // MARK: - Helpers
 
     /// Red stands out by at least 100 from the two other channels. The exact red is up to iOS.
