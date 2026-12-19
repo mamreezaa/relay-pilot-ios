@@ -28,6 +28,11 @@ final class TodoListModel {
     /// The group new tasks go into; nil is 'No group'. In-memory only.
     var selectedGroupID: Int? = nil
     private(set) var completingIDs: Set<Int> = []
+    private(set) var deletingTodoIDs: Set<Int> = []
+    private var deletingGroupIDs: Set<Int> = []
+    /// Groups deleted since the launch; the API never uses an id again.
+    private var deletedGroupIDs: Set<Int> = []
+    private var openGroupQuestion: GroupQuestion?
     /// The one open edit, in-memory only. It stays open while its row is hidden by a search.
     private(set) var edit: ItemEdit?
     private(set) var isSavingEdit = false
@@ -43,6 +48,12 @@ final class TodoListModel {
 
     var groupedContent: GroupedListContent? {
         listContent.map { TodoGrouping.content($0, groups: groups, query: searchText) }
+    }
+
+    /// Server-down replaces the whole screen, so it closes the question too.
+    var groupQuestion: GroupQuestion? {
+        guard case .loaded = state else { return nil }
+        return openGroupQuestion
     }
 
     /// The text of the open field. Typing hides the message; during a save nothing changes.
@@ -107,7 +118,10 @@ final class TodoListModel {
         do {
             let created = try await client.createTodo(title: title, groupId: selectedGroupID)
             guard case .loaded(let current) = state else { return }
-            state = .loaded(current + [created])
+            // The group may have been deleted meanwhile, and this task with it.
+            if created.groupId.map(deletedGroupIDs.contains) != true {
+                state = .loaded(current + [created])
+            }
             draft = ""
             addError = nil
         } catch APIError.rejected(let message) {
@@ -152,7 +166,8 @@ final class TodoListModel {
         guard case .loaded(let todos) = state,
               let todo = todos.first(where: { $0.id == id }),
               !todo.done,
-              !completingIDs.contains(id) else { return }
+              !completingIDs.contains(id),
+              !isBeingDeleted(.todo(id)) else { return }
         completingIDs.insert(id)
         defer { completingIDs.remove(id) }
         do {
@@ -167,14 +182,76 @@ final class TodoListModel {
         }
     }
 
+    /// Not optimistic: the task stays in the list until the API's `200`.
+    func deleteTodo(_ id: Int) async {
+        guard case .loaded(let todos) = state,
+              todos.contains(where: { $0.id == id }),
+              !isBusy(.todo(id)) else { return }
+        deletingTodoIDs.insert(id)
+        defer { deletingTodoIDs.remove(id) }
+        do {
+            _ = try await client.deleteTodo(id: id)
+            // Other actions may have changed the list meanwhile: find the task again.
+            guard case .loaded(var current) = state else { return }
+            current.removeAll { $0.id == id }
+            state = .loaded(current)
+            closeEditOfDeletedItem()
+        } catch {
+            state = .serverDown
+        }
+    }
+
+    /// Opens the question when the group has tasks; an empty group is deleted at once.
+    func requestGroupDelete(_ id: Int) async {
+        guard case .loaded(let todos) = state,
+              let group = groups.first(where: { $0.id == id }),
+              !isBusy(.group(id)) else { return }
+        let taskCount = todos.count { $0.groupId == id }
+        if taskCount == 0 {
+            await deleteGroup(id)
+        } else {
+            openGroupQuestion = GroupQuestion(groupID: id, name: group.name, taskCount: taskCount)
+        }
+    }
+
+    func cancelGroupDelete() {
+        openGroupQuestion = nil
+    }
+
+    /// Takes the question, because the alert may close, and so clear it here, before its button's action runs.
+    func confirmGroupDelete(_ question: GroupQuestion) async {
+        openGroupQuestion = nil
+        await deleteGroup(question.groupID)
+    }
+
+    /// Not optimistic: the group and its tasks stay until the API's `200`.
+    private func deleteGroup(_ id: Int) async {
+        guard currentText(of: .group(id)) != nil, !isBusy(.group(id)) else { return }
+        deletingGroupIDs.insert(id)
+        defer { deletingGroupIDs.remove(id) }
+        do {
+            _ = try await client.deleteGroup(id: id)
+            // Other actions may have changed the list meanwhile: take out what is in the group now.
+            guard case .loaded(var current) = state else { return }
+            current.removeAll { $0.groupId == id }
+            groups.removeAll { $0.id == id }
+            state = .loaded(current)
+            deletedGroupIDs.insert(id)
+            if selectedGroupID == id { selectedGroupID = nil }
+            closeEditOfDeletedItem()
+        } catch {
+            state = .serverDown
+        }
+    }
+
     func startEdit(_ target: EditTarget) {
-        guard !isSavingEdit, let text = currentText(of: target) else { return }
+        guard !isSavingEdit, !isBeingDeleted(target), let text = currentText(of: target) else { return }
         edit = ItemEdit(target: target, text: text, error: nil)
         editWantsFocus = true
     }
 
     func cancelEdit() {
-        guard case .loaded = state, !isSavingEdit else { return }
+        guard case .loaded = state, !isSavingEdit, let edit, !isBeingDeleted(edit.target) else { return }
         closeEdit()
     }
 
@@ -183,7 +260,8 @@ final class TodoListModel {
     }
 
     func saveEdit() async {
-        guard !isSavingEdit, canSaveEdit, let edit, let current = currentText(of: edit.target) else { return }
+        guard !isSavingEdit, canSaveEdit, let edit, !isBeingDeleted(edit.target),
+              let current = currentText(of: edit.target) else { return }
         let text = edit.trimmedText
         guard text != current else {
             closeEdit()
@@ -224,6 +302,36 @@ final class TodoListModel {
         } catch {
             state = .serverDown
         }
+    }
+
+    /// The item waits for the answer to its delete, or to that of its group: it can't be completed or edited.
+    private func isBeingDeleted(_ target: EditTarget) -> Bool {
+        switch target {
+        case .todo(let id):
+            return deletingTodoIDs.contains(id)
+                || loadedTodos.contains { $0.id == id && $0.groupId.map(deletingGroupIDs.contains) == true }
+        case .group(let id):
+            return deletingGroupIDs.contains(id)
+        }
+    }
+
+    /// Any request for the item, or for a task of the group, is in flight.
+    /// Only the trash waits for that: a pencil still opens during a complete.
+    private func isBusy(_ target: EditTarget) -> Bool {
+        if isBeingDeleted(target) || (isSavingEdit && edit?.target == target) { return true }
+        switch target {
+        case .todo(let id): return completingIDs.contains(id)
+        case .group(let id): return loadedTodos.contains { $0.groupId == id && isBusy(.todo($0.id)) }
+        }
+    }
+
+    private var loadedTodos: [Todo] {
+        guard case .loaded(let todos) = state else { return [] }
+        return todos
+    }
+
+    private func closeEditOfDeletedItem() {
+        if let edit, currentText(of: edit.target) == nil { closeEdit() }
     }
 
     private func closeEdit() {

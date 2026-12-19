@@ -230,7 +230,8 @@ final class EditModeUITests: XCTestCase {
     func testAC166NoOutOfScopeControlsWithPencils() throws {
         let (server, url) = try startServer()
         let app = launchForEditing(server, url, groups: Self.groceries, todos: Self.milkInGroceries)
-        let expected = ["Add", "Create group", "Edit Buy milk", "Group, No group", "Rename Groceries"]
+        let expected = ["Add", "Create group", "Delete Buy milk", "Delete Groceries", "Edit Buy milk",
+                        "Group, No group", "Rename Groceries"]
         XCTAssertEqual(app.buttons.allElementsBoundByIndex.map(\.label).sorted(), expected)
 
         for target in [element(app, "todo-title-1"), heading(app, 1)] {

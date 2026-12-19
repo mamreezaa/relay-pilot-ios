@@ -337,6 +337,50 @@ final class APIClientTests: XCTestCase {
         }
     }
 
+    func testAC201DeleteRequestsHaveMethodPathAndNoBody() {
+        let client = APIClient(baseURL: base)
+        let cases = [
+            (client.deleteTodoRequest(id: 1), "http://127.0.0.1:5555/todos/1"),
+            (client.deleteGroupRequest(id: 1), "http://127.0.0.1:5555/groups/1"),
+        ]
+        for (request, url) in cases {
+            XCTAssertEqual(request.httpMethod, "DELETE", url)
+            XCTAssertEqual(request.url?.absoluteString, url)
+            XCTAssertEqual(request.allHTTPHeaderFields, ["Accept": "application/json"], url)
+            XCTAssertNil(request.httpBody, url)
+        }
+    }
+
+    func testAC201DeleteMapsEveryFailureToUnreachable() async throws {
+        let notFound = #"{"error":"not found"}"#
+        // Both item bodies decode as a task and as a group, so only the id can fail the second one.
+        let item = #"{"id":1,"title":"Buy milk","done":false,"groupId":1,"name":"Groceries"}"#
+        let otherItem = #"{"id":9,"title":"Buy milk","done":false,"groupId":1,"name":"Groceries"}"#
+        let failures = [404, 400, 409, 500].map { Reply.json($0, notFound) }
+            + [.failure(.timedOut), .json(200, "not json"), .json(200, otherItem)]
+        for failure in failures {
+            let client = APIClient(baseURL: base, transport: StubTransport { try failure.response(to: $0) })
+            do {
+                _ = try await client.deleteTodo(id: 1)
+                XCTFail("deleteTodo: expected throw for \(failure)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, "deleteTodo: \(failure)")
+            }
+            do {
+                _ = try await client.deleteGroup(id: 1)
+                XCTFail("deleteGroup: expected throw for \(failure)")
+            } catch {
+                XCTAssertEqual(error as? APIError, .serverUnreachable, "deleteGroup: \(failure)")
+            }
+        }
+
+        let client = APIClient(baseURL: base, transport: StubTransport(status: 200, body: item))
+        let todo = try await client.deleteTodo(id: 1)
+        XCTAssertEqual(todo, Todo(id: 1, title: "Buy milk", done: false, groupId: 1))
+        let group = try await client.deleteGroup(id: 1)
+        XCTAssertEqual(group, TodoGroup(id: 1, name: "Groceries"))
+    }
+
     /// Runs `editTodo` and `renameGroup`, each on its own stub, and expects `expected` from both.
     private func assertEditsThrow(
         _ expected: APIError, _ label: String, file: StaticString = #filePath, line: UInt = #line,

@@ -67,7 +67,7 @@ enum Theme {
         static let onAccent = ThemeColor(hex: 0xFFFFFF)
         static let text = ThemeColor(hex: 0x1A1A1A)
         static let doneText = ThemeColor(hex: 0x6B6B70)
-        /// Headings, empty text, pencils and ×.
+        /// Headings, empty text, pencils, trash buttons and ×.
         static let secondaryText = ThemeColor(hex: 0x5F5F66)
         static let placeholder = ThemeColor(hex: 0x76766F)
         static let searchIcon = ThemeColor(hex: 0x6B6B70)

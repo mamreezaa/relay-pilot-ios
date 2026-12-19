@@ -115,14 +115,51 @@ extension XCTestCase {
         server.recordedRequests.filter { $0.method == "PATCH" }.count
     }
 
-    /// Launches the app with these lists and the on-screen keyboard. `todos` must hold a task: it waits for one.
+    /// The number of DELETE requests, to any path.
     @MainActor
-    func launchForEditing(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
+    func deleteCount(_ server: StubServer) -> Int {
+        server.recordedRequests.filter { $0.method == "DELETE" }.count
+    }
+
+    /// Launches the app with these lists. `todos` must hold a task: it waits for one.
+    @MainActor
+    func launchList(_ server: StubServer, _ url: URL, groups: String, todos: String,
+                    softwareKeyboard: Bool = false, textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
         server.stub("GET", "/groups", .init(status: 200, body: groups))
         server.stub("GET", "/todos", .init(status: 200, body: todos))
-        let app = launchApp(apiBaseURL: url, softwareKeyboard: true)
+        let app = launchApp(apiBaseURL: url, softwareKeyboard: softwareKeyboard, textSize: textSize)
         XCTAssertTrue(todoTitleRows(app).firstMatch.waitForExistence(timeout: 10), "list did not load")
         return app
+    }
+
+    /// Launches the app with these lists and the on-screen keyboard.
+    @MainActor
+    func launchForEditing(_ server: StubServer, _ url: URL, groups: String, todos: String) -> XCUIApplication {
+        launchList(server, url, groups: groups, todos: todos, softwareKeyboard: true)
+    }
+
+    /// Launches the app with the default lists of spec 21. Every item can be deleted.
+    /// A test that needs another answer stubs it again after the launch.
+    @MainActor
+    func launchGroceries(_ server: StubServer, _ url: URL, softwareKeyboard: Bool = false,
+                         textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
+        let groups = [1: #"{"id":1,"name":"Groceries"}"#, 2: #"{"id":2,"name":"Home"}"#]
+        let todos = [
+            1: #"{"id":1,"title":"Buy milk","done":false,"groupId":1}"#,
+            2: #"{"id":2,"title":"Buy bread","done":false,"groupId":1}"#,
+            3: #"{"id":3,"title":"Eggs","done":true,"groupId":1}"#,
+            4: #"{"id":4,"title":"Call mom","done":false,"groupId":null}"#,
+        ]
+        for (path, items) in [("groups", groups), ("todos", todos)] {
+            for (id, item) in items {
+                server.stub("DELETE", "/\(path)/\(id)", .init(status: 200, body: item))
+            }
+        }
+        func list(_ items: [Int: String]) -> String {
+            "[\(items.sorted { $0.key < $1.key }.map(\.value).joined(separator: ","))]"
+        }
+        return launchList(server, url, groups: list(groups), todos: list(todos),
+                          softwareKeyboard: softwareKeyboard, textSize: textSize)
     }
 
     /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
@@ -152,6 +189,23 @@ extension XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 
+    /// Taps the trash of the group called `name` and returns the question, once it shows with its title.
+    @MainActor
+    func openQuestion(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.buttons["Delete \(name)"].tap()
+        let question = app.alerts["Delete \"\(name)\"?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "no question about \(name)")
+        return question
+    }
+
+    /// Answers the question about 'Groceries' (group 1) with 'Delete group' and waits until the group is gone.
+    @MainActor
+    func confirmGroceriesDelete(_ app: XCUIApplication, _ question: XCUIElement) {
+        question.buttons["Delete group"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question stays")
+        XCTAssertTrue(heading(app, 1).waitForNonExistence(timeout: 10), "Groceries stays")
+    }
+
     /// No edit field is open, and `text` shows as a title or a heading.
     @MainActor
     func assertEditClosed(_ app: XCUIApplication, showing text: String, timeout: TimeInterval = 10) {
@@ -167,6 +221,15 @@ extension XCTestCase {
             .allElementsBoundByIndex
             .sorted { $0.frame.minY < $1.frame.minY }
             .map(\.label)
+    }
+
+    /// Types `text` into the empty field with this identifier.
+    @MainActor
+    func type(_ app: XCUIApplication, _ text: String, into identifier: String) {
+        let field = app.textFields[identifier]
+        field.tap()
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
     }
 
     /// Taps `field` and deletes its current text.
@@ -239,11 +302,12 @@ extension XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "group menu did not close")
     }
 
-    /// An open menu is a collection view of buttons. So is the task list: its pencils, Save and ×
-    /// are left out by their identifiers.
+    /// An open menu is a collection view of buttons. So is the task list: its pencils, trash buttons,
+    /// Save and × are left out by their identifiers.
     @MainActor
     private func groupPickerOptions(_ app: XCUIApplication) -> XCUIElementQuery {
         app.collectionViews.buttons.matching(NSPredicate(
-            format: "NOT (identifier BEGINSWITH 'edit-' OR identifier BEGINSWITH 'rename-group-')"))
+            format: "NOT (identifier BEGINSWITH 'edit-' OR identifier BEGINSWITH 'rename-group-' "
+                + "OR identifier BEGINSWITH 'delete-')"))
     }
 }

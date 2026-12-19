@@ -267,13 +267,6 @@ final class EditTaskUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func type(_ app: XCUIApplication, _ text: String, into identifier: String) {
-        let field = app.textFields[identifier]
-        field.tap()
-        field.typeText(text)
-        XCTAssertEqual(field.value as? String, text)
-    }
-
     private func waitForValue(_ element: XCUIElement, _ expected: String) -> Bool {
         let exp = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: element)
         return XCTWaiter().wait(for: [exp], timeout: 5) == .completed
