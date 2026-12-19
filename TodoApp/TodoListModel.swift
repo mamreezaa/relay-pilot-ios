@@ -28,6 +28,7 @@ final class TodoListModel {
     /// The group new tasks go into; nil is 'No group'. In-memory only.
     var selectedGroupID: Int? = nil
     private(set) var completingIDs: Set<Int> = []
+    private(set) var deletingTodoIDs: Set<Int> = []
     /// The one open edit, in-memory only. It stays open while its row is hidden by a search.
     private(set) var edit: ItemEdit?
     private(set) var isSavingEdit = false
@@ -152,7 +153,8 @@ final class TodoListModel {
         guard case .loaded(let todos) = state,
               let todo = todos.first(where: { $0.id == id }),
               !todo.done,
-              !completingIDs.contains(id) else { return }
+              !completingIDs.contains(id),
+              !isBeingDeleted(.todo(id)) else { return }
         completingIDs.insert(id)
         defer { completingIDs.remove(id) }
         do {
@@ -167,14 +169,32 @@ final class TodoListModel {
         }
     }
 
+    /// Not optimistic: the task stays in the list until the API's `200`.
+    func deleteTodo(_ id: Int) async {
+        guard case .loaded(let todos) = state,
+              todos.contains(where: { $0.id == id }),
+              !isBusy(.todo(id)) else { return }
+        deletingTodoIDs.insert(id)
+        defer { deletingTodoIDs.remove(id) }
+        do {
+            _ = try await client.deleteTodo(id: id)
+            // Other actions may have changed the list meanwhile: find the task again.
+            guard case .loaded(var current) = state else { return }
+            current.removeAll { $0.id == id }
+            state = .loaded(current)
+        } catch {
+            state = .serverDown
+        }
+    }
+
     func startEdit(_ target: EditTarget) {
-        guard !isSavingEdit, let text = currentText(of: target) else { return }
+        guard !isSavingEdit, !isBeingDeleted(target), let text = currentText(of: target) else { return }
         edit = ItemEdit(target: target, text: text, error: nil)
         editWantsFocus = true
     }
 
     func cancelEdit() {
-        guard case .loaded = state, !isSavingEdit else { return }
+        guard case .loaded = state, !isSavingEdit, let edit, !isBeingDeleted(edit.target) else { return }
         closeEdit()
     }
 
@@ -183,7 +203,8 @@ final class TodoListModel {
     }
 
     func saveEdit() async {
-        guard !isSavingEdit, canSaveEdit, let edit, let current = currentText(of: edit.target) else { return }
+        guard !isSavingEdit, canSaveEdit, let edit, !isBeingDeleted(edit.target),
+              let current = currentText(of: edit.target) else { return }
         let text = edit.trimmedText
         guard text != current else {
             closeEdit()
@@ -223,6 +244,23 @@ final class TodoListModel {
             self.edit?.error = message
         } catch {
             state = .serverDown
+        }
+    }
+
+    /// The item waits for the answer to its delete: it can't be completed or edited.
+    private func isBeingDeleted(_ target: EditTarget) -> Bool {
+        switch target {
+        case .todo(let id): return deletingTodoIDs.contains(id)
+        case .group: return false
+        }
+    }
+
+    /// Any request for the item is in flight. Only the trash waits for that: a pencil still opens during a complete.
+    private func isBusy(_ target: EditTarget) -> Bool {
+        if isBeingDeleted(target) || (isSavingEdit && edit?.target == target) { return true }
+        switch target {
+        case .todo(let id): return completingIDs.contains(id)
+        case .group: return false
         }
     }
 

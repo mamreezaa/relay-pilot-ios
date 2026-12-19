@@ -79,7 +79,7 @@ struct APIClient: Sendable {
     }
 
     func editTodo(id: Int, title: String) async throws -> Todo {
-        try await edit(editTodoRequest(id: id, title: title), id: id)
+        try await sendForSameItem(editTodoRequest(id: id, title: title), id: id, rejectedStatuses: [400, 409])
     }
 
     func renameGroupRequest(id: Int, name: String) -> URLRequest {
@@ -87,12 +87,37 @@ struct APIClient: Sendable {
     }
 
     func renameGroup(id: Int, name: String) async throws -> TodoGroup {
-        try await edit(renameGroupRequest(id: id, name: name), id: id)
+        try await sendForSameItem(renameGroupRequest(id: id, name: name), id: id, rejectedStatuses: [400, 409])
+    }
+
+    func deleteTodoRequest(id: Int) -> URLRequest {
+        deleteRequest(path: "todos/\(id)")
+    }
+
+    func deleteTodo(id: Int) async throws -> Todo {
+        try await sendForSameItem(deleteTodoRequest(id: id), id: id)
+    }
+
+    func deleteGroupRequest(id: Int) -> URLRequest {
+        deleteRequest(path: "groups/\(id)")
+    }
+
+    func deleteGroup(id: Int) async throws -> TodoGroup {
+        try await sendForSameItem(deleteGroupRequest(id: id), id: id)
+    }
+
+    private func deleteRequest(path: String) -> URLRequest {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "DELETE"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
     }
 
     /// A `200` for another item than `id` is unreachable.
-    private func edit<Item: Decodable & Identifiable>(_ request: URLRequest, id: Item.ID) async throws -> Item {
-        let item: Item = try await sendForItem(request, successStatus: 200, rejectedStatuses: [400, 409])
+    private func sendForSameItem<Item: Decodable & Identifiable>(
+        _ request: URLRequest, id: Item.ID, rejectedStatuses: Set<Int> = []
+    ) async throws -> Item {
+        let item: Item = try await sendForItem(request, successStatus: 200, rejectedStatuses: rejectedStatuses)
         guard item.id == id else { throw APIError.serverUnreachable }
         return item
     }
@@ -130,13 +155,7 @@ struct APIClient: Sendable {
     }
 
     func completeTodo(id: Int) async throws -> Todo {
-        let (data, status) = try await send(completeTodoRequest(id: id))
-        guard status == 200,
-              let todo = try? JSONDecoder().decode(Todo.self, from: data),
-              todo.id == id else {
-            throw APIError.serverUnreachable
-        }
-        return todo
+        try await sendForSameItem(completeTodoRequest(id: id), id: id)
     }
 
     private func send(_ request: URLRequest) async throws -> (Data, Int) {

@@ -354,20 +354,6 @@ final class TodoListModelGroupTests: XCTestCase {
     }
 }
 
-private enum Reply: Sendable {
-    case json(Int, String)
-    case failure(URLError.Code)
-
-    func response(to request: URLRequest) throws -> (Data, URLResponse) {
-        switch self {
-        case .json(let status, let body):
-            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
-        case .failure(let code):
-            throw URLError(code)
-        }
-    }
-}
-
 /// Hands out its replies in order.
 private final class ReplyQueue: @unchecked Sendable {
     private let lock = NSLock()

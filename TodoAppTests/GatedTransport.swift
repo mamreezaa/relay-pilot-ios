@@ -1,8 +1,8 @@
 import XCTest
 @testable import TodoApp
 
-/// Answers GET immediately (`GET /groups` with `groupsBody`); holds every POST and PATCH, and every GET whose
-/// path is in `heldGETPaths`, until `release` is called. `onPostArrived` fires for each held request.
+/// Answers GET immediately (`GET /groups` with `groupsBody`); holds every POST, PATCH and DELETE, and every GET
+/// whose path is in `heldGETPaths`, until `release` is called. `onPostArrived` fires for each held request.
 final class GatedTransport: HTTPTransport, @unchecked Sendable {
     private typealias Continuation = CheckedContinuation<(Data, URLResponse), Error>
     private let lock = NSLock()
@@ -16,7 +16,7 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
     var requests: [URLRequest] { lock.withLock { recorded } }
 
     init(listBody: String, groupsBody: String = "[]", heldGETPaths: Set<String> = [],
-         onPostArrived: @escaping @Sendable () -> Void) {
+         onPostArrived: @escaping @Sendable () -> Void = {}) {
         self.listBody = listBody
         self.groupsBody = groupsBody
         self.heldGETPaths = heldGETPaths
@@ -25,7 +25,7 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         lock.withLock { recorded.append(request) }
-        let held = ["POST", "PATCH"].contains(request.httpMethod) || heldGETPaths.contains(request.url?.path ?? "")
+        let held = ["POST", "PATCH", "DELETE"].contains(request.httpMethod) || heldGETPaths.contains(request.url?.path ?? "")
         if !held {
             let body = request.url?.path == "/groups" ? groupsBody : listBody
             return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
@@ -34,6 +34,11 @@ final class GatedTransport: HTTPTransport, @unchecked Sendable {
             lock.withLock { pending.append((request, continuation)) }
             onPostArrived()
         }
+    }
+
+    /// True while a request with this URL path is held.
+    func isHolding(path: String) -> Bool {
+        lock.withLock { pending.contains { $0.request.url?.path == path } }
     }
 
     /// Resumes the oldest held request.
