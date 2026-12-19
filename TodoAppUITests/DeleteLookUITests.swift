@@ -78,6 +78,7 @@ final class DeleteLookUITests: XCTestCase {
         for (index, (textSize, screenshot)) in sizes.enumerated() {
             let app = launchList(server, url, groups: #"[{"id":1,"name":"\#(name)"}]"#, todos: "[\(todo)]", textSize: textSize)
             assertTrashUsable(app, "delete-group-1", pencil: "rename-group-1", text: heading(app, 1))
+            if textSize != nil { keepScreenshot(app, named: "AC207 heading at the large text size") }
             let trash = app.buttons["delete-todo-1"]
             // At the large size the row is higher than the screen, and its buttons are in its middle.
             for _ in 0..<5 where !trash.isHittable { element(app, "todo-list").swipeUp(velocity: .slow) }
@@ -119,6 +120,7 @@ final class DeleteLookUITests: XCTestCase {
         XCTAssertEqual(buttonLabels(app), expected)
         swipeRowAndHeading(app)
         XCTAssertEqual(buttonLabels(app), expected, "after swiping")
+        keepScreenshot(app, named: "AC212 before the delete")
 
         app.buttons["Delete Buy milk"].tap()
         XCTAssertTrue(element(app, "todo-title-1").waitForNonExistence(timeout: 10), "the task stays")

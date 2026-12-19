@@ -266,4 +266,17 @@ final class TodoListModelDeleteGroupTests: DeleteTestCase {
         XCTAssertNil(m.groupQuestion)
         await assertSendsNothing(to: gate) { [groceriesQuestion] in await m.confirmGroupDelete(groceriesQuestion) }
     }
+
+    func testAC201LateGroupDeleteAnswerKeepsServerDown() async throws {
+        let (m, gate) = try await gated()
+        let delete = try await heldDelete(m, gate)
+        let complete = Task { await m.complete(4) }
+        try await waitUntilHeld("/todos/4/complete", at: gate)
+        gate.release(path: "/todos/4/complete", status: 500, body: "{}")
+        await complete.value
+        XCTAssertEqual(m.state, .serverDown)
+        gate.release(path: "/groups/1", status: 200, body: try json(groceries))
+        await delete.value
+        XCTAssertEqual(m.state, .serverDown)
+    }
 }

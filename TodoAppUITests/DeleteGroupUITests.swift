@@ -41,6 +41,7 @@ final class DeleteGroupUITests: XCTestCase {
 
         let question = openQuestion(app, "Groceries")
         XCTAssertTrue(question.staticTexts[Self.threeTasks].exists, "the text is missing")
+        XCTAssertEqual(question.buttons.allElementsBoundByIndex.map(\.label).sorted(), ["Cancel", "Delete group"])
         for id in 1...4 {
             XCTAssertTrue(element(app, "todo-title-\(id)").exists, "task \(id) went before the answer")
         }
@@ -65,7 +66,7 @@ final class DeleteGroupUITests: XCTestCase {
     func testAC172NumberIncludesTasksHiddenByTheSearch() throws {
         let (server, url) = try startServer()
         let app = launchGroceries(server, url)
-        type("milk", into: "search-field", app)
+        type(app, "milk", into: "search-field")
         XCTAssertTrue(element(app, "todo-title-2").waitForNonExistence(timeout: 5), "the search hides nothing")
         XCTAssertEqual(textsTopToBottom(app), ["Groceries", "Buy milk"])
         dismissKeyboard(app)
@@ -107,7 +108,7 @@ final class DeleteGroupUITests: XCTestCase {
         confirm(app, openQuestion(app, "Groceries"))
         XCTAssertEqual(pickedGroup(app), "No group")
         XCTAssertEqual(pickerOptions(app), ["No group", "Home"])
-        type("Rice", into: "new-task-field", app)
+        type(app, "Rice", into: "new-task-field")
         app.buttons["add-button"].tap()
         XCTAssertTrue(element(app, "todo-title-5").waitForExistence(timeout: 10), "Rice did not appear")
         XCTAssertEqual(textsTopToBottom(app), ["Call mom", "Rice", "Home"])
@@ -128,7 +129,7 @@ final class DeleteGroupUITests: XCTestCase {
         let app = launchGroceries(server, url)
         confirm(app, openQuestion(app, "Groceries"))
 
-        type("groceries", into: "new-group-field", app)
+        type(app, "groceries", into: "new-group-field")
         app.buttons["create-group-button"].tap()
         XCTAssertTrue(heading(app, 3).waitForExistence(timeout: 10), "the new group did not appear")
         XCTAssertFalse(element(app, "group-error").exists, "an error shows")
@@ -154,27 +155,6 @@ final class DeleteGroupUITests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    /// Taps the trash of the group called `name` and returns the question, once it shows with its title.
-    private func openQuestion(_ app: XCUIApplication, _ name: String) -> XCUIElement {
-        app.buttons["Delete \(name)"].tap()
-        let question = app.alerts["Delete \"\(name)\"?"]
-        XCTAssertTrue(question.waitForExistence(timeout: 5), "no question about \(name)")
-        return question
-    }
-
-    /// Answers the question about 'Groceries' (group 1) with 'Delete group' and waits until the group is gone.
-    private func confirm(_ app: XCUIApplication, _ question: XCUIElement) {
-        question.buttons["Delete group"].tap()
-        XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question stays")
-        XCTAssertTrue(heading(app, 1).waitForNonExistence(timeout: 10), "Groceries stays")
-    }
-
-    private func type(_ text: String, into identifier: String, _ app: XCUIApplication) {
-        let field = element(app, identifier)
-        field.tap()
-        field.typeText(text)
-    }
 
     /// Red stands out by at least 100 from the two other channels. The exact red is up to iOS.
     private func hasRedPixel(_ app: XCUIApplication, in area: CGRect) -> Bool {

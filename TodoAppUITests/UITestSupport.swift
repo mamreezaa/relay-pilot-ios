@@ -189,6 +189,23 @@ extension XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 
+    /// Taps the trash of the group called `name` and returns the question, once it shows with its title.
+    @MainActor
+    func openQuestion(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.buttons["Delete \(name)"].tap()
+        let question = app.alerts["Delete \"\(name)\"?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "no question about \(name)")
+        return question
+    }
+
+    /// Answers the question about 'Groceries' (group 1) with 'Delete group' and waits until the group is gone.
+    @MainActor
+    func confirm(_ app: XCUIApplication, _ question: XCUIElement) {
+        question.buttons["Delete group"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question stays")
+        XCTAssertTrue(heading(app, 1).waitForNonExistence(timeout: 10), "Groceries stays")
+    }
+
     /// No edit field is open, and `text` shows as a title or a heading.
     @MainActor
     func assertEditClosed(_ app: XCUIApplication, showing text: String, timeout: TimeInterval = 10) {
@@ -204,6 +221,15 @@ extension XCTestCase {
             .allElementsBoundByIndex
             .sorted { $0.frame.minY < $1.frame.minY }
             .map(\.label)
+    }
+
+    /// Types `text` into the empty field with this identifier.
+    @MainActor
+    func type(_ app: XCUIApplication, _ text: String, into identifier: String) {
+        let field = app.textFields[identifier]
+        field.tap()
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
     }
 
     /// Taps `field` and deletes its current text.
