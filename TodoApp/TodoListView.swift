@@ -12,6 +12,7 @@ struct TodoListView: View {
                 .ignoresSafeArea()
             content
         }
+        .modifier(GroupQuestionAlert(model: model))
     }
 
     @ViewBuilder private var content: some View {

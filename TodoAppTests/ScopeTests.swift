@@ -49,4 +49,13 @@ final class ScopeTests: XCTestCase {
         XCTAssertEqual(Copy.searchPlaceholder, "Search tasks")
         XCTAssertEqual(Copy.noMatch, "No tasks match your search.")
     }
+
+    /// A test on the screen can't read a button's role.
+    func testAC195AlertDeclaresCancelAndDestructiveRoles() throws {
+        let file = RepoRoot.url.appending(path: "TodoApp/GroupQuestionAlert.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        for role in ["role: .cancel", "role: .destructive"] {
+            XCTAssertEqual(text.components(separatedBy: role).count - 1, 1, "number of '\(role)'")
+        }
+    }
 }
