@@ -22,15 +22,26 @@ final class TodoListModelDeleteTests: DeleteTestCase {
         XCTAssertEqual(m.edit, ItemEdit(target: .todo(1), text: "Oat milk", error: nil))
     }
 
+    /// The row in edit shows no trash; the model does not rely on that.
+    func testAC177DeletingTheEditedTaskEndsTheEdit() async throws {
+        let (m, _) = try await loaded(replies: ["DELETE /todos/1": .json(200, json(milk))])
+        m.startEdit(.todo(1))
+        await m.deleteTodo(1)
+        XCTAssertNil(m.edit)
+        XCTAssertFalse(m.editWantsFocus)
+    }
+
     // MARK: While a request runs
 
     func testAC196TaskStaysUntilTheAnswerAndRepeatedTapsSendOneRequest() async throws {
         let (m, gate) = try await gated()
         let delete = Task { await m.deleteTodo(1) }
         try await waitUntilHeld("/todos/1", at: gate)
-        await m.deleteTodo(1)
-        await m.complete(1)
-        m.startEdit(.todo(1))
+        await assertSendsNothing(to: gate) {
+            await m.deleteTodo(1)
+            await m.complete(1)
+            m.startEdit(.todo(1))
+        }
         XCTAssertNil(m.edit)
         XCTAssertEqual(m.state, .loaded([milk, bread, eggs, mom]))
         XCTAssertEqual(m.deletingTodoIDs, [1])
@@ -68,8 +79,7 @@ final class TodoListModelDeleteTests: DeleteTestCase {
             let (m, gate) = try await gated()
             let running = Task { await action(m) }
             try await waitUntilHeld(path, at: gate)
-            await m.deleteTodo(1)
-            XCTAssertEqual(sent(gate.requests), ["\(method) \(path)"])
+            await assertSendsNothing(to: gate, path) { await m.deleteTodo(1) }
 
             let other = Task { await m.deleteTodo(4) }
             try await waitUntilHeld("/todos/4", at: gate)

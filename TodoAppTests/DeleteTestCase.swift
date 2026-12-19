@@ -54,6 +54,21 @@ class DeleteTestCase: XCTestCase {
         }
     }
 
+    /// Runs calls that must send nothing while the gate holds requests. They run in a `Task`, because a broken guard
+    /// would leave them waiting for an answer: the test then fails after the timeout instead of hanging.
+    func assertSendsNothing(to gate: GatedTransport, _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
+                            _ calls: @escaping @MainActor () async -> Void) async {
+        let before = sent(gate.requests)
+        let returned = XCTestExpectation(description: "the calls returned")
+        Task {
+            await calls()
+            returned.fulfill()
+        }
+        let result = await XCTWaiter().fulfillment(of: [returned], timeout: 5)
+        XCTAssertEqual(result, .completed, "the calls wait for an answer \(message)", file: file, line: line)
+        XCTAssertEqual(sent(gate.requests), before, message, file: file, line: line)
+    }
+
     /// Every request after the launch as "METHOD path", in the order sent.
     func sent(_ requests: [URLRequest]) -> [String] {
         requests.filter { $0.httpMethod != "GET" }.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }
