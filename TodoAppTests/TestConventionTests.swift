@@ -252,6 +252,47 @@ final class TestConventionTests: XCTestCase {
         }
     }
 
+    func testAC209EveryIOSDeleteACHasANamedTest() throws {
+        try assertNamedTests(forACs: Array(167...181) + Array(194...201) + [206, 207, 212])
+    }
+
+    func testAC209DeleteUITestsUseNewACNumbersAndKeepScreenshots() throws {
+        try assertUITestConvention(in: ["DeleteUITests", "DeleteGroupUITests", "DeleteLookUITests"], firstAC: 167)
+    }
+
+    func testAC209EveryDeleteACHasOneQAScreenshot() throws {
+        let code = try swiftFiles(in: "TodoAppUITests").map { Self.withoutCommentLines(try read($0)) }.joined(separator: "\n")
+        let numbers = code.matches(of: /qa-AC(\d+)/).compactMap { Int($0.1) }
+        for n in Array(167...181) + Array(194...198) + [201, 206, 207, 212] {
+            XCTAssertEqual(numbers.filter { $0 == n }.count, 1, "number of screenshots named qa-AC\(n)")
+        }
+    }
+
+    func testAC210ChangedSignedOffTestsKeepTheirNames() throws {
+        try assertDeclared([
+            "TodoAppTests/ScopeTests.swift": ["testAC37ClientOffersOnlyListCreateComplete"],
+            "TodoAppUITests/ScopeUITests.swift": ["testAC37NoOutOfScopeControlsAndSwipeRevealsNothing"],
+            "TodoAppUITests/SearchUITests.swift": [
+                "testAC41SearchFieldSitsBetweenAddRowAndListAndAddsNoButton",
+                "testAC59NoOutOfScopeSearchControls",
+            ],
+            "TodoAppUITests/GroupListUITests.swift": ["testAC70UngroupedTasksComeFirstThenGroupsOldestFirst"],
+            "TodoAppUITests/GroupControlsUITests.swift": ["testAC108NoOutOfScopeGroupControls"],
+            "TodoAppUITests/EditModeUITests.swift": ["testAC166NoOutOfScopeControlsWithPencils"],
+            "TodoAppUITests/ListLookUITests.swift": [
+                "testAC140WholeRowExceptThePencilCompletes",
+                "testAC157ListsHeadingsAndEmptyGroups",
+            ],
+        ])
+    }
+
+    func testAC211ReadmeDescribesDeletes() throws {
+        let text = try read(RepoRoot.url.appending(path: "README.md"))
+        for needle in ["trash button", "Delete \"Groceries\"?", "Delete group", "AC208", "feature/21-delete-tasks-and-groups"] {
+            XCTAssertTrue(text.contains(needle), "README.md missing \(needle)")
+        }
+    }
+
     func testAC36ReadmeDocumentsUITestCommand() throws {
         let text = try read(RepoRoot.url.appending(path: "README.md"))
         for needle in ["xcodebuild test", "-scheme TodoApp", "-only-testing:TodoAppUITests", "name=iPhone 17"] {

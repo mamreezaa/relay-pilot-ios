@@ -23,7 +23,7 @@ final class SearchUITests: XCTestCase {
         XCTAssertTrue(element(app, "todo-list").waitForExistence(timeout: 5))
         XCTAssertGreaterThan(search.frame.minY, element(app, "new-task-field").frame.maxY)
         XCTAssertLessThanOrEqual(search.frame.maxY, element(app, "todo-list").frame.minY)
-        XCTAssertEqual(app.buttons.count, 5)
+        XCTAssertEqual(app.buttons.count, 7)
         keepScreenshot(app, named: "AC41 search field placement")
     }
 
@@ -137,7 +137,7 @@ final class SearchUITests: XCTestCase {
         typeQuery(app, "milk")
         dismissKeyboard(app)
         XCTAssertEqual(app.keyboards.count, 0)
-        XCTAssertEqual(app.buttons.count, 4)
+        XCTAssertEqual(app.buttons.count, 5)
         XCTAssertTrue(element(app, "add-button").exists)
         keepScreenshot(app, named: "AC59 no extra controls")
     }

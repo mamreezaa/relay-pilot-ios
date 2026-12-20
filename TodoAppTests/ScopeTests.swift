@@ -27,13 +27,13 @@ final class ScopeTests: XCTestCase {
             client.completeTodoRequest(id: 1),
             client.editTodoRequest(id: 1, title: "x"),
             client.renameGroupRequest(id: 1, name: "x"),
+            client.deleteTodoRequest(id: 1),
+            client.deleteGroupRequest(id: 1),
         ].map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" }
         XCTAssertEqual(built, [
             "GET /todos", "POST /todos", "POST /todos/1/complete", "PATCH /todos/1", "PATCH /groups/1",
+            "DELETE /todos/1", "DELETE /groups/1",
         ])
-
-        let source = try String(contentsOf: RepoRoot.url.appending(path: "TodoApp/APIClient.swift"), encoding: .utf8)
-        XCTAssertFalse(source.contains("\"DELETE\""))
     }
 
     func testAC41AppSourcesUseNoSearchableOrToolbar() throws {
@@ -48,5 +48,14 @@ final class ScopeTests: XCTestCase {
         }
         XCTAssertEqual(Copy.searchPlaceholder, "Search tasks")
         XCTAssertEqual(Copy.noMatch, "No tasks match your search.")
+    }
+
+    /// A test on the screen can't read a button's role.
+    func testAC195AlertDeclaresCancelAndDestructiveRoles() throws {
+        let file = RepoRoot.url.appending(path: "TodoApp/GroupQuestionAlert.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        for role in ["role: .cancel", "role: .destructive"] {
+            XCTAssertEqual(text.components(separatedBy: role).count - 1, 1, "number of '\(role)'")
+        }
     }
 }

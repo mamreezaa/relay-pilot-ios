@@ -76,7 +76,7 @@ final class ListLookUITests: XCTestCase {
         XCTAssertEqual(heading(app, 1).frame.midY, groceriesTop - 22, accuracy: 1, "heading")
         XCTAssertEqual(heading(app, 1).frame.minX, 32, accuracy: 1, "heading")
         for pencil in ["edit-todo-1", "edit-todo-2", "rename-group-1", "rename-group-2"] {
-            XCTAssertEqual(app.buttons[pencil].frame.maxX, app.frame.maxX - 16 - 4, accuracy: 1, pencil)
+            XCTAssertEqual(app.buttons[pencil].frame.maxX, app.frame.maxX - 16 - 4 - 44, accuracy: 1, pencil)
         }
 
         // The empty group has a card of its own. Its text is alone in its row, so its frame is the whole row.
@@ -134,7 +134,7 @@ final class ListLookUITests: XCTestCase {
 
         let places = [
             (id: 1, x: 20, y: pencils[0].midY - 22, name: "in the top left padding"),
-            (id: 2, x: pencils[1].maxX + 2, y: pencils[1].midY, name: "right of the pencil"),
+            (id: 2, x: app.buttons["delete-todo-2"].frame.maxX + 2, y: pencils[1].midY, name: "right of the trash button"),
             (id: 3, x: pencils[2].minX - 4, y: pencils[2].midY, name: "left of the pencil"),
             (id: 4, x: pencils[3].midX, y: pencils[3].minY - 6, name: "above the pencil"),
         ]

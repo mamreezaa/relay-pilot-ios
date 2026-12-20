@@ -28,16 +28,13 @@ final class TodoListModelEditTests: XCTestCase {
     private func loaded(todos: String? = nil, groups: String? = nil,
                         replies: [String: Reply] = [:]) async -> (TodoListModel, StubTransport) {
         let lists = ["GET /todos": Reply.json(200, todos ?? milkAndMom), "GET /groups": .json(200, groups ?? groceriesAndWork)]
-        let stub = StubTransport { request in
-            let key = "\(request.httpMethod ?? "") \(request.url?.path ?? "")"
-            return try (replies[key] ?? lists[key] ?? .failure(.networkConnectionLost)).response(to: request)
-        }
+        let stub = StubTransport(replies: lists.merging(replies) { $1 })
         let m = model(stub)
         await m.loadOnLaunch()
         return (m, stub)
     }
 
-    /// The same launched model, with every POST and PATCH held; the expectation is met once `held` have arrived.
+    /// The same launched model, with every POST, PATCH and DELETE held; the expectation is met once `held` have arrived.
     private func gated(held: Int) async -> (TodoListModel, GatedTransport, XCTestExpectation) {
         let arrived = expectation(description: "requests arrived")
         arrived.expectedFulfillmentCount = held
@@ -505,19 +502,5 @@ final class TodoListModelEditTests: XCTestCase {
         XCTAssertEqual(m.edit, ItemEdit(target: .todo(1), text: "Oat milk", error: nil))
         XCTAssertEqual(m.state, .serverDown)
         XCTAssertEqual(patches(stub.requests), [])
-    }
-}
-
-private enum Reply: Sendable {
-    case json(Int, String)
-    case failure(URLError.Code)
-
-    func response(to request: URLRequest) throws -> (Data, URLResponse) {
-        switch self {
-        case .json(let status, let body):
-            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
-        case .failure(let code):
-            throw URLError(code)
-        }
     }
 }

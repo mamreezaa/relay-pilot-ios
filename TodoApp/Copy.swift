@@ -19,7 +19,13 @@ enum Copy {
     static let groupNameField = "Group name"
     static let saveButton = "Save"
     static let cancelButton = "Cancel"
+    static let deleteGroupButton = "Delete group"
 
     static func editTask(_ title: String) -> String { "Edit \(title)" }
     static func renameGroup(_ name: String) -> String { "Rename \(name)" }
+    static func delete(_ text: String) -> String { "Delete \(text)" }
+    static func deleteGroupTitle(_ name: String) -> String { "Delete \"\(name)\"?" }
+    static func deleteGroupText(taskCount: Int) -> String {
+        "Its \(taskCount) \(taskCount == 1 ? "task" : "tasks") will be deleted too. This can't be undone."
+    }
 }
