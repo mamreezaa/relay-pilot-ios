@@ -268,6 +268,17 @@ final class TestConventionTests: XCTestCase {
         }
     }
 
+    func testAC229NewIOSTestsNameTheirACAndKeepScreenshots() throws {
+        try assertNamedTests(forACs: [215, 216, 217, 218, 228, 231])
+        try assertUITestConvention(in: ["AppIconUITests"], firstAC: 213)
+        let names = Self.testNames(in: try read(RepoRoot.url.appending(path: "TodoAppTests/AppIconTests.swift")))
+        XCTAssertFalse(names.isEmpty, "AppIconTests declares no tests")
+        for name in names {
+            let number = name.prefixMatch(of: /testAC(\d+)/).flatMap { Int($0.1) } ?? 0
+            XCTAssertTrue((213...231).contains(number), "\(name) must be named testAC<n> with n from 213 to 231")
+        }
+    }
+
     func testAC210ChangedSignedOffTestsKeepTheirNames() throws {
         try assertDeclared([
             "TodoAppTests/ScopeTests.swift": ["testAC37ClientOffersOnlyListCreateComplete"],
