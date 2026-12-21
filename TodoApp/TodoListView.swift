@@ -79,6 +79,9 @@ struct TodoListView: View {
                     EmptyView()
                 }
             }
+            // The title and the line stay in place also when the stack needs more height than there is:
+            // without the minimum of 0 this frame would grow with the stack, and the screen would centre it.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
     }
 
