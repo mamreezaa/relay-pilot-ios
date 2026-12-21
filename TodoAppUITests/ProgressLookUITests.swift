@@ -118,6 +118,11 @@ final class ProgressLookUITests: XCTestCase {
         let rest = colors(app, in: CGRect(x: row.maxX + 2, y: row.minY, width: line.width - fifth - 2, height: 0))
         XCTAssertEqual(count(Self.track, in: rest), rest.count, "rest of the bar")
 
+        // The fill has a round end of its own: the track shows in its top right corner.
+        let end = line.minX + fifth
+        assertBar(app, line, atX: end - 1, is: Self.accent, "end of the fill, half-way up")
+        assertColor(app, at: CGPoint(x: end - 0.2, y: line.maxY - 5.8), is: Self.track, "top right corner of the fill")
+
         // One column of pixels in each colour, from 12 above the bar's top to 6 below its bottom.
         let height: CGFloat = 24
         for (x, color) in [(line.minX + fifth / 2, Self.accent), (line.midX, Self.track)] {

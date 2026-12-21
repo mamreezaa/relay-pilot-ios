@@ -32,7 +32,8 @@ struct ProgressLine: View {
 
     private var bar: some View {
         GeometryReader { bar in
-            Theme.Colors.accent.color
+            RoundedRectangle(cornerRadius: Theme.Sizes.progressBarCorner)
+                .fill(Theme.Colors.accent.color)
                 .frame(width: bar.size.width * CGFloat(progress.percent) / 100)
         }
         .frame(height: Theme.Sizes.progressBarHeight)
