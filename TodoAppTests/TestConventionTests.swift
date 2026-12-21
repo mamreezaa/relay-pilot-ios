@@ -304,6 +304,31 @@ final class TestConventionTests: XCTestCase {
         }
     }
 
+    func testAC259NewIOSTestsNameTheirACAndKeepScreenshots() throws {
+        try assertNamedTests(
+            forACs: Array(232...240) + Array(242...248) + Array(250...253) + [256, 258, 262])
+        try assertUITestConvention(
+            in: ["ProgressLookUITests", "ProgressTextSizeUITests", "ProgressUITests", "ProgressUpdateUITests"],
+            firstAC: 232)
+        let code = try swiftFiles(in: "TodoAppUITests").map { Self.withoutCommentLines(try read($0)) }.joined(separator: "\n")
+        let numbers = code.matches(of: /qa-AC(\d+)/).compactMap { Int($0.1) }
+        for n in Array(232...235) + Array(237...240) + Array(242...246) + [248] + Array(250...253) + [256, 258, 262] {
+            XCTAssertEqual(numbers.filter { $0 == n }.count, 1, "number of screenshots named qa-AC\(n)")
+        }
+    }
+
+    func testAC260ChangedSignedOffTestKeepsItsName() throws {
+        try assertDeclared(["TodoAppUITests/LookUITests.swift": ["testAC155TitleAndControlsAreInOrder"]])
+    }
+
+    func testAC261ReadmeDescribesTheProgressLine() throws {
+        let text = try read(RepoRoot.url.appending(path: "README.md"))
+        for needle in ["tasks done", "20%", "rounded down", "All tasks count, also those a search hides",
+                       "Without tasks, it is hidden", "AC232", "AC262"] {
+            XCTAssertTrue(text.contains(needle), "README.md missing \(needle)")
+        }
+    }
+
     func testAC36ReadmeDocumentsUITestCommand() throws {
         let text = try read(RepoRoot.url.appending(path: "README.md"))
         for needle in ["xcodebuild test", "-scheme TodoApp", "-only-testing:TodoAppUITests", "name=iPhone 17"] {

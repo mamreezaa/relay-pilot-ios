@@ -50,6 +50,30 @@ final class ScopeTests: XCTestCase {
         XCTAssertEqual(Copy.noMatch, "No tasks match your search.")
     }
 
+    /// The progress line changes at once and in silence.
+    func testAC247AppSourcesAnnounceAndAnimateNothing() throws {
+        let dir = RepoRoot.url.appending(path: "TodoApp")
+        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertFalse(files.isEmpty, "no app sources found")
+        let banned = [
+            ".animation", "withAnimation", ".updatesFrequently", "AccessibilityNotification", "UIAccessibility.post",
+        ]
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for token in banned {
+                XCTAssertFalse(text.contains(token), "\(file.lastPathComponent) contains \(token)")
+            }
+        }
+    }
+
+    func testAC258ProjectHasNoPackages() throws {
+        let text = try String(contentsOf: RepoRoot.url.appending(path: "project.yml"), encoding: .utf8)
+        for key in ["packages:", "package:"] {
+            XCTAssertFalse(text.contains(key), "project.yml contains \(key)")
+        }
+    }
+
     /// A test on the screen can't read a button's role.
     func testAC195AlertDeclaresCancelAndDestructiveRoles() throws {
         let file = RepoRoot.url.appending(path: "TodoApp/GroupQuestionAlert.swift")

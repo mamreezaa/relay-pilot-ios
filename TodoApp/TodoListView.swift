@@ -28,6 +28,11 @@ struct TodoListView: View {
         case .loaded:
             VStack(spacing: Theme.Sizes.controlGap) {
                 title
+                if let progress = model.progress {
+                    ProgressLine(progress: progress)
+                        .padding(.horizontal, Theme.Sizes.screenMargin)
+                        .padding(.bottom, Theme.Sizes.titleGap - Theme.Sizes.controlGap) // the stack adds its gap
+                }
                 controls
                 switch model.groupedContent {
                 case .empty:
@@ -74,6 +79,9 @@ struct TodoListView: View {
                     EmptyView()
                 }
             }
+            // The title and the line stay in place also when the stack needs more height than there is:
+            // without the minimum of 0 this frame would grow with the stack, and the screen would centre it.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
     }
 
