@@ -123,9 +123,7 @@ final class ProgressTextSizeUITests: XCTestCase {
         }
         pause(seconds: 2) // the test's typing hides the on-screen keyboard for a moment
         keepScreenshot(app, named: "AC253 both messages with the keyboard open")
-        // The bar with suggestions above the keys takes height too.
-        let keyboardTop = element(app, "SystemInputAssistantView").firstMatch.frame.minY
-        XCTAssertGreaterThan(element(app, "search-field").frame.maxY, keyboardTop, "there is height enough")
+        XCTAssertGreaterThan(element(app, "search-field").frame.maxY, keyboardTop(app), "there is height enough")
         assertSameFrame(title.frame, before.title, "title")
         assertSameFrame(line.frame, before.line, "line")
     }

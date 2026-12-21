@@ -116,9 +116,10 @@ final class ProgressUpdateUITests: XCTestCase {
 
         let tapped = Date()
         element(app, "todo-title-1").tap()
+        for _ in 0..<30 where server.requestCount("POST", "/todos/1/complete") == 0 { pause(seconds: 0.1) }
+        XCTAssertEqual(server.requestCount("POST", "/todos/1/complete"), 1, "nothing was sent")
         assertProgress(app, "20%, 1 of 5 tasks done", "during the wait")
         keepScreenshot(app, named: "qa-AC250")
-        XCTAssertEqual(server.requestCount("POST", "/todos/1/complete"), 1, "nothing was sent")
         XCTAssertLessThan(Date().timeIntervalSince(tapped), delay, "the answer came before the checks ended")
 
         assertProgress(app, "40%, 2 of 5 tasks done", "after the answer")

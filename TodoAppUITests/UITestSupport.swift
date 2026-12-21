@@ -40,8 +40,8 @@ extension XCTestCase {
             return XCTFail("no pixel at \(point)", file: file, line: line)
         }
         let expected = channels(hex)
-        XCTAssertEqual(pixelCount(hex, in: [actual]), 1, "\(message): \(actual) at \(point) is not \(expected)",
-                       file: file, line: line)
+        XCTAssertTrue(pixelCount(hex, in: [actual]) == 1, "\(message): \(actual) at \(point) is not \(expected)",
+                      file: file, line: line)
     }
 
     /// The number of `pixels` with the sRGB colour `hex`, within 3 per channel.
@@ -317,6 +317,14 @@ extension XCTestCase {
         let gone = NSPredicate(format: "count == 0")
         let exp = XCTNSPredicateExpectation(predicate: gone, object: app.keyboards)
         _ = XCTWaiter().wait(for: [exp], timeout: 5)
+    }
+
+    /// The top of the on-screen keyboard, or of the bar above it if there is one.
+    @MainActor
+    func keyboardTop(_ app: XCUIApplication) -> CGFloat {
+        // The keys alone are `app.keyboards`; the bar with suggestions above them covers the list too.
+        let bar = element(app, "SystemInputAssistantView").firstMatch
+        return bar.exists ? bar.frame.minY : app.keyboards.firstMatch.frame.minY
     }
 
     /// Opens the Group picker and returns its options, top to bottom, once the menu can be tapped.
