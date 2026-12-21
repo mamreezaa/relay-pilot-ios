@@ -67,13 +67,15 @@ enum Theme {
         static let onAccent = ThemeColor(hex: 0xFFFFFF)
         static let text = ThemeColor(hex: 0x1A1A1A)
         static let doneText = ThemeColor(hex: 0x6B6B70)
-        /// Headings, empty text, pencils, trash buttons and ×.
+        /// Headings, empty text, the count of the progress line, pencils, trash buttons and ×.
         static let secondaryText = ThemeColor(hex: 0x5F5F66)
         static let placeholder = ThemeColor(hex: 0x76766F)
         static let searchIcon = ThemeColor(hex: 0x6B6B70)
         static let openIcon = ThemeColor(hex: 0x8A8A90)
         static let divider = ThemeColor(hex: 0xE8E8EC)
         static let error = ThemeColor(hex: 0xB3261E)
+        /// The part of the progress bar that is not filled.
+        static let progressTrack = ThemeColor(hex: 0xDCDCE2)
     }
 
     enum Fonts {
@@ -83,11 +85,11 @@ enum Theme {
         static let body = ThemeFont(name: "Inter-Regular", size: 17, textStyle: .body)
         /// Add and Save.
         static let button = ThemeFont(name: "Inter-SemiBold", size: 17, textStyle: .body)
-        /// Create group.
+        /// Create group, and the percentage of the progress line.
         static let smallButton = ThemeFont(name: "Inter-SemiBold", size: 15, textStyle: .subheadline)
         static let picker = ThemeFont(name: "Inter-Medium", size: 15, textStyle: .subheadline)
         static let heading = ThemeFont(name: "Inter-SemiBold", size: 13, textStyle: .footnote)
-        /// The text of an empty group, the empty state and the no-match text.
+        /// The text of an empty group, the empty state, the no-match text and the count of the progress line.
         static let note = ThemeFont(name: "Inter-Regular", size: 15, textStyle: .subheadline)
         /// Errors.
         static let message = ThemeFont(name: "Inter-Regular", size: 13, textStyle: .footnote)
@@ -101,7 +103,7 @@ enum Theme {
         static let controlHeight: CGFloat = 44
         static let controlCorner: CGFloat = 10
         static let controlGap: CGFloat = 8
-        /// Between the title and the controls.
+        /// Under the title and under the progress line.
         static let titleGap: CGFloat = 12
         /// Between the edge of a field and its text. The messages under the fields line up with it.
         static let fieldPadding: CGFloat = 12
@@ -153,6 +155,13 @@ enum Theme {
         static let messageBottom: CGFloat = 8
         static let divider: CGFloat = 1
         static let icon: CGFloat = 22
+        /// The same at every text size.
+        static let progressBarHeight: CGFloat = 6
+        static let progressBarCorner: CGFloat = 3
+        /// Between the texts of the progress line and its bar.
+        static let progressBarGap: CGFloat = 6
+        /// At least this much between the count and the percentage.
+        static let progressTextGap: CGFloat = 12
     }
 
     static let disabledOpacity: Double = 0.45

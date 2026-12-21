@@ -116,4 +116,19 @@ final class ThemeTests: XCTestCase {
         assertFont(Theme.Fonts.message, "Inter-Regular", 13, .footnote)
         XCTAssertEqual(Theme.disabledOpacity, 0.45)
     }
+
+    func testAC256ProgressLineValues() {
+        assertFont(Theme.Fonts.note, "Inter-Regular", 15, .subheadline)
+        assertFont(Theme.Fonts.smallButton, "Inter-SemiBold", 15, .subheadline)
+        XCTAssertEqual(rgb(Theme.Colors.secondaryText), "5F5F66")
+        XCTAssertEqual(rgb(Theme.Colors.text), "1A1A1A")
+        XCTAssertEqual(rgb(Theme.Colors.progressTrack), "DCDCE2")
+        XCTAssertEqual(rgb(Theme.Colors.accent), "2F5BEA")
+        XCTAssertEqual(Theme.Sizes.titleGap, 12)
+        XCTAssertEqual(Theme.Sizes.screenMargin, 16)
+        XCTAssertEqual(Theme.Sizes.progressBarHeight, 6)
+        XCTAssertEqual(Theme.Sizes.progressBarCorner, 3)
+        XCTAssertEqual(Theme.Sizes.progressBarGap, 6)
+        XCTAssertEqual(Theme.Sizes.progressTextGap, 12)
+    }
 }

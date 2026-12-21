@@ -28,6 +28,11 @@ struct TodoListView: View {
         case .loaded:
             VStack(spacing: Theme.Sizes.controlGap) {
                 title
+                if let progress = model.progress {
+                    ProgressLine(progress: progress)
+                        .padding(.horizontal, Theme.Sizes.screenMargin)
+                        .padding(.bottom, Theme.Sizes.titleGap - Theme.Sizes.controlGap) // the stack adds its gap
+                }
                 controls
                 switch model.groupedContent {
                 case .empty:

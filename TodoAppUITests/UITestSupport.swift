@@ -162,6 +162,34 @@ extension XCTestCase {
                           softwareKeyboard: softwareKeyboard, textSize: textSize)
     }
 
+    /// Launches the app with the default lists of spec 27: 1 of 5 tasks done, in 3 groups.
+    @MainActor
+    func launchShare(_ server: StubServer, _ url: URL, softwareKeyboard: Bool = false,
+                     textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
+        let groups = #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"},{"id":3,"name":"Home"}]"#
+        let todos = """
+            [{"id":1,"title":"Buy milk","done":false,"groupId":1},
+             {"id":2,"title":"Buy bread","done":false,"groupId":1},
+             {"id":3,"title":"Eggs","done":true,"groupId":1},
+             {"id":4,"title":"Call mom","done":false,"groupId":null},
+             {"id":5,"title":"Email boss","done":false,"groupId":2}]
+            """
+        return launchList(server, url, groups: groups, todos: todos,
+                          softwareKeyboard: softwareKeyboard, textSize: textSize)
+    }
+
+    /// Waits until the progress line has this value, such as "20%, 1 of 5 tasks done".
+    @MainActor
+    func assertProgress(_ app: XCUIApplication, _ value: String, _ message: String = "",
+                        file: StaticString = #filePath, line: UInt = #line) {
+        let wanted = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'progress-line' AND value == %@", value)).firstMatch
+        if wanted.waitForExistence(timeout: 10) { return }
+        let shown = element(app, "progress-line")
+        let actual = shown.exists ? "'\(shown.value as? String ?? "")'" : "missing"
+        XCTFail("the progress line is \(actual), not '\(value)' \(message)", file: file, line: line)
+    }
+
     /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
     @MainActor
     func openEdit(_ app: XCUIApplication, _ pencilLabel: String) -> XCUIElement {
