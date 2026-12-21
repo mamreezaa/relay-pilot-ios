@@ -255,7 +255,9 @@ final class EditModeUITests: XCTestCase {
     }
 
     private func assertAboveTheKeyboard(_ app: XCUIApplication, _ identifiers: [String]) {
-        let top = keyboardTop(app)
+        // The keys alone are `app.keyboards`; the bar with suggestions above them covers the list too.
+        let bar = element(app, "SystemInputAssistantView").firstMatch
+        let top = bar.exists ? bar.frame.minY : app.keyboards.firstMatch.frame.minY
         XCTAssertLessThan(top, app.windows.firstMatch.frame.maxY, "the keyboard is not on the screen")
         for identifier in identifiers {
             // 0.01: the rounding of the reported frames.

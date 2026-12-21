@@ -187,8 +187,7 @@ extension XCTestCase {
     /// Launches the app with the default lists of spec 27: 1 of 5 tasks done, in 3 groups.
     /// `sixthTask` comes after the 5 tasks.
     @MainActor
-    func launchShare(_ server: StubServer, _ url: URL, sixthTask: String? = nil, softwareKeyboard: Bool = false,
-                     textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
+    func launchShare(_ server: StubServer, _ url: URL, sixthTask: String? = nil) -> XCUIApplication {
         let groups = #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"},{"id":3,"name":"Home"}]"#
         let todos = """
             [{"id":1,"title":"Buy milk","done":false,"groupId":1},
@@ -197,8 +196,7 @@ extension XCTestCase {
              {"id":4,"title":"Call mom","done":false,"groupId":null},
              {"id":5,"title":"Email boss","done":false,"groupId":2}\(sixthTask.map { ",\($0)" } ?? "")]
             """
-        return launchList(server, url, groups: groups, todos: todos,
-                          softwareKeyboard: softwareKeyboard, textSize: textSize)
+        return launchList(server, url, groups: groups, todos: todos)
     }
 
     /// Waits until the progress line has this value, such as "20%, 1 of 5 tasks done".

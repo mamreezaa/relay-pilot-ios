@@ -323,7 +323,8 @@ final class TestConventionTests: XCTestCase {
 
     func testAC261ReadmeDescribesTheProgressLine() throws {
         let text = try read(RepoRoot.url.appending(path: "README.md"))
-        for needle in ["tasks done", "20%", "rounded down", "AC232", "AC262"] {
+        for needle in ["tasks done", "20%", "rounded down", "All tasks count, also those a search hides",
+                       "Without tasks, it is hidden", "AC232", "AC262"] {
             XCTAssertTrue(text.contains(needle), "README.md missing \(needle)")
         }
     }
