@@ -3,7 +3,6 @@ import XCTest
 /// The progress line at larger text sizes, and its place while the list scrolls or the keyboard is open.
 @MainActor
 final class ProgressTextSizeUITests: XCTestCase {
-    private static let accent: UInt32 = 0x2F5BEA
     private static let largeSizes: [UIContentSizeCategory] = [.accessibilityLarge, .accessibilityExtraExtraExtraLarge]
 
     /// Launches the app with `count` tasks called 'Task <id>' in no group, the first `done` of them done.
@@ -26,22 +25,13 @@ final class ProgressTextSizeUITests: XCTestCase {
         }
     }
 
-    /// The bar ends the line and is 6 high: the pixels in its colour, from 12 above its top to 6 below its bottom.
-    private func assertBarIsSixHigh(_ app: XCUIApplication, _ line: CGRect, _ message: String) {
-        let height: CGFloat = 24
-        let column = colors(app, in: CGRect(x: line.midX, y: line.maxY - 18, width: 0, height: height))
-        let accent = [16, 8, 0].map { Int((Self.accent >> $0) & 0xFF) }
-        let filled = column.count { zip($0, accent).allSatisfy { abs($0 - $1) <= 3 } }
-        XCTAssertEqual(CGFloat(filled) * height / CGFloat(column.count), 6, accuracy: 0.5, "bar at \(message)")
-    }
-
     /// A test cannot see that a text is cut: the screenshots show that.
     func testAC252TextsGrowAndTheBarDoesNot() throws {
         let (server, url) = try startServer()
         var app = launchTasks(server, url, count: 12, done: 10, textSize: nil)
         assertProgress(app, "83%, 10 of 12 tasks done")
         let defaultLine = element(app, "progress-line").frame
-        assertBarIsSixHigh(app, defaultLine, name(nil))
+        assertBarIsSixHigh(app, defaultLine, atX: defaultLine.midX, in: ProgressBar.fill, name(nil))
         keepScreenshot(app, named: "AC252 default size")
 
         for textSize in Self.largeSizes {
@@ -50,7 +40,7 @@ final class ProgressTextSizeUITests: XCTestCase {
             let line = element(app, "progress-line").frame
             XCTAssertTrue(app.frame.contains(line), "the line leaves the window at \(name(textSize)): \(line)")
             XCTAssertGreaterThan(line.height, defaultLine.height, "height at \(name(textSize))")
-            assertBarIsSixHigh(app, line, name(textSize))
+            assertBarIsSixHigh(app, line, atX: line.midX, in: ProgressBar.fill, name(textSize))
             if textSize == Self.largeSizes.last {
                 keepScreenshot(app, named: "qa-AC252")
             } else {

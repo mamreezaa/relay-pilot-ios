@@ -1,5 +1,11 @@
 import XCTest
 
+/// The colours of the progress line's bar.
+enum ProgressBar {
+    static let fill: UInt32 = 0x2F5BEA
+    static let track: UInt32 = 0xDCDCE2
+}
+
 extension XCTestCase {
     /// Launches the app with `API_BASE_URL` pointing at `apiBaseURL`.
     ///
@@ -33,9 +39,19 @@ extension XCTestCase {
         guard let actual = colors(app, in: CGRect(origin: point, size: .zero)).first else {
             return XCTFail("no pixel at \(point)", file: file, line: line)
         }
-        let expected = [16, 8, 0].map { Int((hex >> $0) & 0xFF) }
-        let matches = zip(actual, expected).allSatisfy { abs($0 - $1) <= 3 }
-        XCTAssertTrue(matches, "\(message): \(actual) at \(point) is not \(expected)", file: file, line: line)
+        let expected = channels(hex)
+        XCTAssertEqual(pixelCount(hex, in: [actual]), 1, "\(message): \(actual) at \(point) is not \(expected)",
+                       file: file, line: line)
+    }
+
+    /// The number of `pixels` with the sRGB colour `hex`, within 3 per channel.
+    func pixelCount(_ hex: UInt32, in pixels: [[Int]]) -> Int {
+        let wanted = channels(hex)
+        return pixels.count { zip($0, wanted).allSatisfy { abs($0 - $1) <= 3 } }
+    }
+
+    private func channels(_ hex: UInt32) -> [Int] {
+        [16, 8, 0].map { Int((hex >> $0) & 0xFF) }
     }
 
     /// The sRGB colours (red, green, blue) of the app's pixels in `area` (in points), at least one pixel.
@@ -93,6 +109,12 @@ extension XCTestCase {
     @MainActor
     func heading(_ app: XCUIApplication, _ groupId: Int) -> XCUIElement {
         element(app, "group-heading-\(groupId)").firstMatch
+    }
+
+    /// All requests as "GET /todos", in alphabetical order: the two requests of a launch have no fixed order.
+    @MainActor
+    func sortedRequests(_ server: StubServer) -> [String] {
+        server.recordedRequests.map { "\($0.method) \($0.path)" }.sorted()
     }
 
     /// The bodies of the `method` requests to `path`, oldest first.
@@ -163,8 +185,9 @@ extension XCTestCase {
     }
 
     /// Launches the app with the default lists of spec 27: 1 of 5 tasks done, in 3 groups.
+    /// `sixthTask` comes after the 5 tasks.
     @MainActor
-    func launchShare(_ server: StubServer, _ url: URL, softwareKeyboard: Bool = false,
+    func launchShare(_ server: StubServer, _ url: URL, sixthTask: String? = nil, softwareKeyboard: Bool = false,
                      textSize: UIContentSizeCategory? = nil) -> XCUIApplication {
         let groups = #"[{"id":1,"name":"Groceries"},{"id":2,"name":"Work"},{"id":3,"name":"Home"}]"#
         let todos = """
@@ -172,7 +195,7 @@ extension XCTestCase {
              {"id":2,"title":"Buy bread","done":false,"groupId":1},
              {"id":3,"title":"Eggs","done":true,"groupId":1},
              {"id":4,"title":"Call mom","done":false,"groupId":null},
-             {"id":5,"title":"Email boss","done":false,"groupId":2}]
+             {"id":5,"title":"Email boss","done":false,"groupId":2}\(sixthTask.map { ",\($0)" } ?? "")]
             """
         return launchList(server, url, groups: groups, todos: todos,
                           softwareKeyboard: softwareKeyboard, textSize: textSize)
@@ -188,6 +211,24 @@ extension XCTestCase {
         let shown = element(app, "progress-line")
         let actual = shown.exists ? "'\(shown.value as? String ?? "")'" : "missing"
         XCTFail("the progress line is \(actual), not '\(value)' \(message)", file: file, line: line)
+    }
+
+    /// The colour of the progress line's bar at `x`, half-way up. The bar is the lowest 6 points of `line`.
+    @MainActor
+    func assertBar(_ app: XCUIApplication, _ line: CGRect, atX x: CGFloat, is hex: UInt32, _ message: String,
+                   file: StaticString = #filePath, at sourceLine: UInt = #line) {
+        assertColor(app, at: CGPoint(x: x, y: line.maxY - 3), is: hex, message, file: file, line: sourceLine)
+    }
+
+    /// The bar ends `line` and is 6 high: the pixels at `x` with the colour `hex`, from 12 above its top to 6 below
+    /// its bottom.
+    @MainActor
+    func assertBarIsSixHigh(_ app: XCUIApplication, _ line: CGRect, atX x: CGFloat, in hex: UInt32, _ message: String,
+                            file: StaticString = #filePath, at sourceLine: UInt = #line) {
+        let height: CGFloat = 24
+        let column = colors(app, in: CGRect(x: x, y: line.maxY - 18, width: 0, height: height))
+        XCTAssertEqual(CGFloat(pixelCount(hex, in: column)) * height / CGFloat(column.count), 6, accuracy: 0.5,
+                       "height of the bar: \(message)", file: file, line: sourceLine)
     }
 
     /// Taps the pencil with this label and returns the edit field it opens, once that has the keyboard focus.
