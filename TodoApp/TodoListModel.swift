@@ -50,6 +50,12 @@ final class TodoListModel {
         listContent.map { TodoGrouping.content($0, groups: groups, query: searchText) }
     }
 
+    /// Counts every loaded task, also those hidden by a search.
+    var progress: TaskProgress? {
+        guard case .loaded(let todos) = state else { return nil }
+        return TaskProgress(todos)
+    }
+
     /// Server-down replaces the whole screen, so it closes the question too.
     var groupQuestion: GroupQuestion? {
         guard case .loaded = state else { return nil }

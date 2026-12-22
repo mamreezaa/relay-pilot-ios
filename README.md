@@ -18,6 +18,8 @@ The search field is below the New group row, directly above the list. It filters
 
 Once the lists have loaded, the screen starts with the title "To-do". The app always has a light look, also in dark mode, and its text grows with the system text size. The font, Inter, is part of the app. Its licence is next to the font files in `TodoApp/Fonts`.
 
+Under the title, a line shows how many tasks are done: the count ("1 of 5 tasks done"), the percentage ("20%") and a bar filled to that percentage. All tasks count, also those a search hides. The percentage is rounded down, so "100%" shows only when every task is done. The line changes once the server has saved the change. It stays under the title while the list scrolls. Without tasks, it is hidden.
+
 The app icon is a white tick on a blue square. It is one committed PNG, `TodoApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png`. The PNG has square corners, because iOS rounds them, and no alpha channel.
 
 The issue and the spec wiki live on `mamreezaa/relay-pilot`.
@@ -103,4 +105,4 @@ xcodebuild test -project TodoApp.xcodeproj -scheme TodoApp \
   -only-testing:TodoAppUITests
 ```
 
-The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108, the edit ACs AC109 to AC115, AC117 to AC119, AC121 to AC124, AC140 to AC142, AC144 to AC146 and AC166, the look ACs AC155 to AC160 and AC162, the delete ACs AC167 to AC181, AC194 to AC198, AC201, AC206, AC207 and AC212, and the app icon ACs AC216 and AC218 (AC44, AC61, AC143, AC161, AC199, AC200, AC215 and AC217 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.
+The run must end with `** TEST SUCCEEDED **`. It covers AC22 to AC33, AC37, the search ACs AC41 to AC43, AC45, AC47 to AC51, AC53 and AC56 to AC59, the group ACs AC62 to AC71, AC73 to AC79, AC94 to AC100, AC102 and AC108, the edit ACs AC109 to AC115, AC117 to AC119, AC121 to AC124, AC140 to AC142, AC144 to AC146 and AC166, the look ACs AC155 to AC160 and AC162, the delete ACs AC167 to AC181, AC194 to AC198, AC201, AC206, AC207 and AC212, the app icon ACs AC216 and AC218, and the progress ACs AC232 to AC235, AC237 to AC240, AC242 to AC246, AC248, AC250 to AC253, AC256, AC258 and AC262 (AC44, AC61, AC143, AC161, AC199, AC200, AC215, AC217, AC236 and AC247 are unit tests). Each UI test keeps a screenshot, which you can find in the resulting `.xcresult` bundle.

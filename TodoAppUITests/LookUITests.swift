@@ -28,7 +28,9 @@ final class LookUITests: XCTestCase {
         let taskField = app.textFields["new-task-field"].frame
         let groupField = app.textFields["new-group-field"].frame
         let search = app.textFields["search-field"].frame
-        XCTAssertEqual(taskField.minY - title.frame.maxY, 12, accuracy: 1, "title to add row")
+        let line = element(app, "progress-line").frame
+        XCTAssertEqual(line.minY - title.frame.maxY, 12, accuracy: 1, "title to progress line")
+        XCTAssertEqual(taskField.minY - line.maxY, 12, accuracy: 1, "progress line to add row")
         XCTAssertEqual(groupField.minY - taskField.maxY, 8, accuracy: 1, "add row to New group row")
         XCTAssertEqual(search.minY - groupField.maxY, 8, accuracy: 1, "New group row to search field")
         XCTAssertLessThanOrEqual(search.maxY, element(app, "todo-list").frame.minY)
